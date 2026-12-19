@@ -95,7 +95,7 @@ public final class LogScrubberConfigScreen extends Screen {
             addProfileButton(innerX + (profileWidth + profileGap) * 2, profileY, profileWidth, "Privacy",
                 ScrubConfig.PROFILE_PRIVACY, "All redactions + crash report scrubbing");
             addProfileButton(innerX + (profileWidth + profileGap) * 3, profileY, profileWidth, "Ghost",
-                ScrubConfig.PROFILE_GHOST, "Cheat/stealth mode: Privacy + hide LogScrubber (restart)");
+                ScrubConfig.PROFILE_GHOST, "For cheat clients: hides LogScrubber traces so logs look normal to staff");
 
             int actionY = panelY + 181;
             int actionGap = 4;
@@ -237,10 +237,18 @@ public final class LogScrubberConfigScreen extends Screen {
                 panelY + 64, LogScrubberUi.BAD, innerW);
             return;
         }
-        String notice = config.hideSelf
-            ? "Changes apply after restarting Minecraft"
-            : "Hide self is OFF: turn it ON to hide LogScrubber";
-        int noticeColor = config.hideSelf ? LogScrubberUi.MUTED : LogScrubberUi.WARN;
+        String notice;
+        int noticeColor;
+        if (ScrubConfig.PROFILE_GHOST.equals(config.profile)) {
+            notice = "Ghost (cheat clients): logs look normal for staff";
+            noticeColor = LogScrubberUi.ACCENT;
+        } else if (config.hideSelf) {
+            notice = "Changes apply after restarting Minecraft";
+            noticeColor = LogScrubberUi.MUTED;
+        } else {
+            notice = "Hide self is OFF: turn it ON to hide LogScrubber";
+            noticeColor = LogScrubberUi.WARN;
+        }
         LogScrubberUi.centered(guiGraphics, font, notice, width / 2, panelY + 19, noticeColor, innerW);
 
         int columnGap = 10;

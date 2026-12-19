@@ -84,13 +84,10 @@ public final class ScrubConfig {
                 scrubCrashReports = true;
             }
             case PROFILE_GHOST -> {
+                // Cheat/stealth profile: no visible redactions, just hide LogScrubber traces.
                 profile = PROFILE_GHOST;
                 resetToggles();
                 hideSelf = true;
-                redactUserPaths = true;
-                redactIdentity = true;
-                redactNetwork = true;
-                hideHardware = true;
                 scrubCrashReports = true;
             }
             default -> {

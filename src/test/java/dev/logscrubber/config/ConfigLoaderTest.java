@@ -201,9 +201,13 @@ class ConfigLoaderTest {
         ConfigLoader.LoadResult ghost = ConfigLoader.load(dir);
         assertEquals(ScrubConfig.PROFILE_GHOST, ghost.config().profile);
         assertTrue(ghost.config().hideSelf);
-        assertTrue(ghost.config().redactUserPaths);
-        assertTrue(ghost.config().redactNetwork);
+        assertTrue(ghost.config().liveFilter);
+        assertTrue(ghost.config().stats);
         assertTrue(ghost.config().scrubCrashReports);
+        assertFalse(ghost.config().redactUserPaths);
+        assertFalse(ghost.config().redactIdentity);
+        assertFalse(ghost.config().redactNetwork);
+        assertFalse(ghost.config().hideHardware);
 
         Files.writeString(file, "{\"profile\":\"default\",\"literal\":[\"Meteor\"],\"redactNetwork\":true,\"hideSelf\":true}");
         ConfigLoader.LoadResult defaults = ConfigLoader.load(dir);
