@@ -1,9 +1,15 @@
 package dev.logscrubber.log4j;
 
+import java.io.RandomAccessFile;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.appender.AbstractOutputStreamAppender;
 import org.apache.logging.log4j.core.appender.rewrite.RewriteAppender;
 import org.apache.logging.log4j.core.config.AppenderRef;
 import org.apache.logging.log4j.core.config.Configuration;
@@ -102,11 +108,103 @@ public final class AppenderHook {
                     attachedRewriteAppender = null;
                     attachedRoot = null;
                 }
+                if (attachedFileAppender == fileAppender) {
+                    scrubExistingLog(fileAppender);
+                }
             } catch (Throwable t) {
                 LOGGER.warn("LogScrubber: could not attach live filter: {}", t.toString());
             } finally {
                 attaching = false;
             }
+        }
+    }
+
+
+    private static void scrubExistingLog(Appender fileAppender) {
+        if (!(fileAppender instanceof AbstractOutputStreamAppender<?> streamAppender)) {
+            return;
+        }
+        Object manager = streamAppender.getManager();
+        if (manager == null) {
+            return;
+        }
+        try {
+            synchronized (manager) {
+                RandomAccessFile raf = findRandomAccessFile(manager);
+                if (raf == null) {
+                    return;
+                }
+                flushManager(manager);
+                long length = raf.length();
+                // shortcut: rewrites latest.log in place through the appender's own file handle;
+                // skip huge files instead of blocking startup.
+                if (length <= 0 || length > 32L * 1024 * 1024) {
+                    raf.seek(length);
+                    return;
+                }
+                raf.seek(0);
+                byte[] bytes = new byte[(int) length];
+                raf.readFully(bytes);
+                String text = new String(bytes, StandardCharsets.UTF_8);
+                Scrubber.Result result = scrubber.scrub(text, stats);
+                if (!result.changed()) {
+                    raf.seek(length);
+                    return;
+                }
+                byte[] out = result.text().getBytes(StandardCharsets.UTF_8);
+                raf.seek(0);
+                raf.write(out);
+                raf.setLength(out.length);
+                raf.seek(out.length);
+                updateManagerSize(manager, out.length);
+                flushManager(manager);
+            }
+        } catch (Throwable t) {
+            LOGGER.warn("LogScrubber: could not clean existing latest.log: {}", t.toString());
+        }
+    }
+
+    private static RandomAccessFile findRandomAccessFile(Object manager) throws ReflectiveOperationException {
+        for (Class<?> type = manager.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                Field field = type.getDeclaredField("randomAccessFile");
+                if (field.getType() == RandomAccessFile.class) {
+                    field.setAccessible(true);
+                    Object value = field.get(manager);
+                    if (value instanceof RandomAccessFile raf) {
+                        return raf;
+                    }
+                }
+            } catch (NoSuchFieldException ignored) {
+                // continue up the manager hierarchy
+            }
+        }
+        return null;
+    }
+
+    private static void updateManagerSize(Object manager, long size) {
+        for (Class<?> type = manager.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                Field field = type.getDeclaredField("size");
+                if (field.getType() == long.class) {
+                    field.setAccessible(true);
+                    field.setLong(manager, size);
+                    return;
+                }
+            } catch (NoSuchFieldException ignored) {
+                // continue up the manager hierarchy
+            } catch (IllegalAccessException ignored) {
+                return;
+            }
+        }
+    }
+
+    private static void flushManager(Object manager) {
+        try {
+            Method flush = manager.getClass().getMethod("flush");
+            flush.invoke(manager);
+        } catch (ReflectiveOperationException ignored) {
+            // flush is best effort
         }
     }
 

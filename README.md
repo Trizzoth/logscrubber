@@ -8,8 +8,8 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 
 ## Features
 
-- **Real-time filter and redaction (default ON):** wraps the vanilla `File` Log4j appender with a `RewriteAppender`. Matching log events are dropped before they reach `latest.log`, and restored events have their message, stack trace and thread name redacted before writing. Because this happens before disk, the cleaned result survives ALT+F4, crashes and forced kills for everything logged after `preLaunch`. The console is left untouched.
-- **Clean shutdown:** on normal client exit, rewrites `logs/latest.log`, `logs/*.log.gz` and `logs/*.log` with the same rules. Files are only rewritten when something changes.
+- **Real-time filter and redaction (default ON):** wraps the vanilla `File` Log4j appender with a `RewriteAppender`. Matching log events are dropped before they reach `latest.log`, and restored events have their message, stack trace and thread name redacted before writing. At `preLaunch` it also rewrites the already-written startup banner/mod list in `latest.log` in place through the appender's own file handle, so while you are playing the file is already clean. Because cleanup happens before disk, the cleaned result survives ALT+F4, crashes and forced kills. The console is left untouched.
+- **Clean shutdown:** on normal client exit, rewrites `logs/latest.log`, `logs/*.log.gz` and `logs/*.log` with the same rules. Files are only rewritten when something changes. Log files and gzip archives are never deleted: Minecraft's rolled `logs/YYYY-MM-DD-N.log.gz` files stay in `logs/` and are cleaned in place.
 - **Optional redaction categories (all OFF by default):**
   - `redactUserPaths`: replaces `C:\Users\<name>\...` and short names such as `EXAMPLE~1` with `C:\Users\<user>\...`.
   - `redactIdentity`: hides the nick, UUID and session name in `Setting user:`, `logged in`, session and `[voicechat]` lines, including UUIDs in audio-channel thread names.
@@ -160,7 +160,7 @@ What this means in practice:
 - Exceptions are multi-line events: the header is followed by lines such as `java.lang.RuntimeException: ...`, `\tat ...`, `Caused by: ...` and `... N more`. LogScrubber handles those as one event and preserves stack traces when rewriting.
 - On the next startup, the previous `latest.log` is rolled into a gzip file named `logs/YYYY-MM-DD-N.log.gz`.
 - Other appenders (console `SysOut`, `ServerGuiConsole` and the Tracy listener) receive the original events; LogScrubber wraps only the `File` appender, so the console and launcher output stay untouched.
-- Fabric Loader writes its banner, mod list and some dependency warnings **before** mod entrypoints such as `preLaunch` run. Those lines cannot be blocked live; the shutdown cleanup removes them (and they remain if the game is force-killed before shutdown).
+- Fabric Loader writes its banner, mod list and some dependency warnings **before** mod entrypoints such as `preLaunch` run. When LogScrubber attaches at `preLaunch`, it rewrites the current `latest.log` in place to remove/redact those startup lines immediately, then filters every later event live. The normal shutdown cleanup is a second pass for safety and for other logs.
 - Line endings can be CRLF or LF depending on the writer; LogScrubber preserves the original endings of every line it keeps.
 - By default LogScrubber never modifies `hs_err_pid*.log` or `debug.log`. `crash-reports/*.txt` are only modified when `scrubCrashReports` is enabled.
 
@@ -169,16 +169,16 @@ What this means in practice:
 - In 1.21.11 an uncaught client crash logs the exception through Log4j (the live filter still applies to matching events), writes a report to `crash-reports/crash-YYYY-MM-DD_HH.MM.SS-client.txt`, prints the report to standard output/launcher console and exits with code `-1`. There is no in-game crash screen in this version.
 - Fabric API's `fabric-crash-report-info-v1` adds a `Fabric Mods` section to crash reports, and some clients (for example Meteor Client) add their own sections listing active modules.
 - With `scrubCrashReports: true`, LogScrubber mixes into `CrashReport.saveToFile` and rewrites the saved `.txt` immediately with the same drop/redaction rules. It also scrubs existing `crash-reports/*.txt` on normal shutdown. The console copy printed by the game is not intercepted.
-- The shutdown cleanup runs from `Minecraft.close()`, which is not called on a crash or forced kill. With `liveFilter: true` (default), lines written after `preLaunch` are already cleaned on disk before a crash or ALT+F4; startup mod-list lines written before `preLaunch` can still remain in `latest.log` until a normal shutdown.
+- The shutdown cleanup runs from `Minecraft.close()`, which is not called on a crash or forced kill. With `liveFilter: true` (default), the startup lines were already cleaned at `preLaunch` and every later line is cleaned before it is written, so `latest.log` is already clean on disk if the game crashes or is closed with ALT+F4.
 - `hs_err_pid*.log`, `debug.log`, launcher logs and server logs are never modified.
 
 ### Log files at a glance
 
 | Path | What it is | LogScrubber behavior |
 |---|---|---|
-| `logs/latest.log` | Current session, plain text, Log4j pattern above. Rolled at next startup. | Filtered/redacted live before each write when `liveFilter` is on; scrubbed again on normal shutdown. |
+| `logs/latest.log` | Current session, plain text, Log4j pattern above. Rolled at next startup. | Startup lines rewritten clean when attaching; filtered/redacted live before each write when `liveFilter` is on; scrubbed again on normal shutdown. |
 | `logs/latest-clean.log` | Copy created by **Export clean log**. | Written by the export button; `latest.log` is not modified. |
-| `logs/YYYY-MM-DD-N.log.gz` | Previous session rolled by Log4j and compressed with gzip. | Scrubbed on normal shutdown (only rewritten if something changed). |
+| `logs/YYYY-MM-DD-N.log.gz` | Previous session rolled by Log4j and compressed with gzip. | Kept in `logs/` with Minecraft's normal name; scrubbed in place on normal shutdown (only rewritten if something changed). |
 | `logs/*.log` | Other plain log files in `logs/`. | Scrubbed on normal shutdown, except `debug.log` and `hs_err_pid*.log`. |
 | `logs/*.log.gz` | Other gzip log files in `logs/`. | Scrubbed on normal shutdown, except `debug.log.gz`. Corrupt archives are left untouched. |
 | `logs/debug.log`, `logs/hs_err_pid*.log` | Diagnostic logs some setups create; `hs_err_pid*` is the JVM fatal error log. | Never modified. |
@@ -187,7 +187,7 @@ What this means in practice:
 
 ## Limits
 
-- Startup lines written before `preLaunch` (banner and mod list) are not filtered live; a crash or forced kill leaves them in `latest.log`. Everything after `preLaunch` is already cleaned on disk.
+- Startup lines written before `preLaunch` are cleaned by an in-place rewrite at attach time; if the file is larger than 32 MB or the appender is unsupported, the rewrite is skipped and shutdown cleanup handles them later. Normally `latest.log` is already clean while playing.
 - The real-time rewrite targets `latest.log`; the console and PrismLauncher's console capture continue to show original lines.
 - `hideSelf` hides the Mod Menu entry, mod count and log lines. It does not delete the jar or hide LogScrubber from mod-specific lists other than Mod Menu (vanilla Minecraft has no in-game mods list).
 - `redactNetwork` keeps stack-trace/class diagnostics intact and only redacts version-like numbers when they appear in a network context; unusual custom address formats may not match.
@@ -195,6 +195,7 @@ What this means in practice:
 - `hiddenMods` matches lines by mod id/name text and Log4j logger name; a mod that logs only generic messages with neither its id nor its name in the logger/message may still show those lines.
 - Crash-report console output, launcher logs and telemetry are not redacted.
 - Jars, config files and other client-side files are not hidden by this mod.
+- No administrator rights or extra permissions are needed. LogScrubber only writes inside the Minecraft instance folder (mainly `logs/`, `crash-reports/` and `config/`) using the same normal file access Minecraft already has.
 
 ## Build
 
