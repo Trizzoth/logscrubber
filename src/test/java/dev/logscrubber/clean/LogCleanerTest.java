@@ -10,7 +10,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.zip.GZIPInputStream;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.logscrubber.TestSupport;
+import dev.logscrubber.config.ScrubConfig;
 import dev.logscrubber.match.PatternSet;
 
 class LogCleanerTest {
@@ -28,6 +29,16 @@ class LogCleanerTest {
 
     @TempDir
     Path tmp;
+
+    private static Scrubber redactionScrubber() {
+        ScrubConfig config = new ScrubConfig();
+        config.hideSelf = false;
+        config.literal = List.of("Meteor");
+        config.regex = List.of();
+        config.whitelist = List.of();
+        config.redactUserPaths = true;
+        return Scrubber.compile(config, null);
+    }
 
     @Test
     void missingLogsDirectoryIsNoOp() {
@@ -97,6 +108,66 @@ class LogCleanerTest {
             throw new AssertionError("second run must not call the hook");
         });
         assertEquals(DIRTY, Files.readString(logs.resolve("latest.log")));
+    }
+
+    @Test
+    void scrubsRedactionAndDropInLogsDirectory() throws Exception {
+        Path logs = Files.createDirectories(tmp.resolve("logs"));
+        String dirty = "[12:00:00] [main/INFO]: [Meteor] boom\n"
+            + "[12:00:01] [main/INFO]: path C:\\Users\\ExampleUser\\AppData\\x\n";
+        Files.writeString(logs.resolve("latest.log"), dirty);
+        ScrubStats stats = new ScrubStats();
+
+        LogCleaner.Summary summary = LogCleaner.scrubLogsDirectory(logs, redactionScrubber(), stats);
+
+        assertEquals(1, summary.filesChanged());
+        assertEquals(1, summary.removedLines());
+        String clean = Files.readString(logs.resolve("latest.log"));
+        assertFalse(clean.contains("Meteor"));
+        assertFalse(clean.contains("Alex"));
+        assertTrue(clean.contains("C:\\Users\\<user>\\AppData\\x"));
+        assertEquals(1, stats.get(ScrubStats.Category.DROPPED));
+        assertEquals(1, stats.get(ScrubStats.Category.PATHS));
+    }
+
+    @Test
+    void exportCleanLogWritesScrubbedCopyAndLeavesOriginalUntouched() throws Exception {
+        Path logs = Files.createDirectories(tmp.resolve("logs"));
+        String dirty = "[12:00:00] [main/INFO]: [Meteor] boom\n"
+            + "[12:00:01] [main/INFO]: path C:\\Users\\ExampleUser\\AppData\\x\n";
+        Files.writeString(logs.resolve("latest.log"), dirty);
+
+        LogCleaner.ExportResult result = LogCleaner.exportCleanLog(tmp, redactionScrubber());
+
+        assertEquals(dirty, Files.readString(logs.resolve("latest.log")));
+        assertEquals(1, result.removedLines());
+        assertEquals(1, result.redactedLines());
+        Path output = logs.resolve("latest-clean.log");
+        assertEquals(output, result.file());
+        assertEquals("[12:00:01] [main/INFO]: path C:\\Users\\<user>\\AppData\\x\n", Files.readString(output));
+    }
+
+    @Test
+    void scrubsCrashReportsTxtOnlyWithSameRules() throws Exception {
+        Path crashes = Files.createDirectories(tmp.resolve("crash-reports"));
+        String report = "---- Minecraft Crash Report ----\n"
+            + "\t- meteor-client 1.21.11-82\n"
+            + "Caused by: C:\\Users\\ExampleUser\\secret\n";
+        Files.writeString(crashes.resolve("crash-2026-12-19_12.00.00-client.txt"), report);
+        Files.writeString(crashes.resolve("notes.log"), report);
+        ScrubStats stats = new ScrubStats();
+
+        LogCleaner.Summary summary = LogCleaner.scrubCrashReportsDirectory(tmp, redactionScrubber(), stats);
+
+        assertEquals(1, summary.filesChanged());
+        assertEquals(1, summary.removedLines());
+        String clean = Files.readString(crashes.resolve("crash-2026-12-19_12.00.00-client.txt"));
+        assertFalse(clean.contains("meteor-client"));
+        assertFalse(clean.contains("Alex"));
+        assertTrue(clean.contains("C:\\Users\\<user>\\secret"));
+        assertEquals(report, Files.readString(crashes.resolve("notes.log")));
+        assertEquals(1, stats.get(ScrubStats.Category.DROPPED));
+        assertEquals(1, stats.get(ScrubStats.Category.PATHS));
     }
 
     private static byte[] gzip(String text) throws Exception {

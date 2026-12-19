@@ -1,14 +1,17 @@
 package dev.logscrubber;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import dev.logscrubber.clean.LogCleaner;
+import dev.logscrubber.clean.ScrubStats;
+import dev.logscrubber.clean.Scrubber;
 import dev.logscrubber.config.ConfigLoader;
+import dev.logscrubber.config.ScrubConfig;
 import dev.logscrubber.log4j.AppenderHook;
-import dev.logscrubber.match.PatternSet;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
@@ -16,8 +19,10 @@ import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 public final class LogScrubberMod implements PreLaunchEntrypoint {
     public static final String MOD_ID = "logscrubber";
     private static final Logger LOGGER = LoggerFactory.getLogger("LogScrubber");
+    private static final ScrubStats STATS = new ScrubStats();
 
-    private static volatile PatternSet activePatterns;
+    private static volatile Scrubber activeScrubber;
+    private static volatile ScrubConfig activeConfig;
     private static volatile Path gameDir;
     private static volatile boolean hideSelfActive;
     private static volatile boolean stoppingHookRan;
@@ -30,22 +35,28 @@ public final class LogScrubberMod implements PreLaunchEntrypoint {
         try {
             Path dir = FabricLoader.getInstance().getGameDir();
             gameDir = dir;
+            STATS.reset();
+            stoppingHookRan = false;
 
             ConfigLoader.LoadResult result = ConfigLoader.load(dir.resolve("config"));
             for (String warning : result.warnings()) {
                 LOGGER.warn("Config warning: {}", warning);
             }
             if (!result.active()) {
-                activePatterns = null;
+                activeScrubber = null;
+                activeConfig = null;
                 hideSelfActive = false;
                 return;
             }
 
-            activePatterns = result.patterns();
-            hideSelfActive = result.config() != null && result.config().hideSelf;
-            AppenderHook.install(result.patterns());
+            ScrubConfig config = result.config();
+            activeConfig = config;
+            activeScrubber = result.scrubber();
+            hideSelfActive = config.hideSelf;
+            AppenderHook.install(result.scrubber(), config.liveFilter, config.stats ? STATS : null);
         } catch (Throwable t) {
-            activePatterns = null;
+            activeScrubber = null;
+            activeConfig = null;
             hideSelfActive = false;
             LOGGER.warn("Log filtering disabled after initialization failure: {}", t.toString());
         }
@@ -55,9 +66,37 @@ public final class LogScrubberMod implements PreLaunchEntrypoint {
         return hideSelfActive;
     }
 
+    public static Scrubber activeScrubber() {
+        return activeScrubber;
+    }
+
+    public static ScrubConfig activeConfig() {
+        return activeConfig;
+    }
+
+    public static ScrubStats stats() {
+        return STATS;
+    }
+
     public static void ensureLiveFilter() {
-        if (activePatterns != null) {
+        ScrubConfig config = activeConfig;
+        if (activeScrubber != null && config != null && config.liveFilter) {
             AppenderHook.ensureAttached();
+        }
+    }
+
+    public static void scrubCrashReport(Path file) {
+        Scrubber scrubber = activeScrubber;
+        ScrubConfig config = activeConfig;
+        Path dir = gameDir;
+        if (scrubber == null || config == null || !config.scrubCrashReports || file == null) {
+            return;
+        }
+        try {
+            Path target = Files.isRegularFile(file) ? file : (dir != null ? dir.resolve(file) : file);
+            LogCleaner.scrubFile(target, scrubber, config.stats ? STATS : null);
+        } catch (Throwable t) {
+            LOGGER.warn("LogScrubber: could not scrub crash report: {}", t.toString());
         }
     }
 
@@ -66,11 +105,13 @@ public final class LogScrubberMod implements PreLaunchEntrypoint {
             return;
         }
         stoppingHookRan = true;
-        PatternSet patterns = activePatterns;
+        Scrubber scrubber = activeScrubber;
+        ScrubConfig config = activeConfig;
         Path dir = gameDir;
-        if (patterns == null || dir == null) {
+        if (scrubber == null || config == null || dir == null) {
             return;
         }
-        LogCleaner.cleanupOnShutdown(dir, patterns, AppenderHook::detachAndClose);
+        LogCleaner.cleanupOnShutdown(dir, scrubber, config.stats ? STATS : null, config.scrubCrashReports,
+            AppenderHook::detachAndClose);
     }
 }

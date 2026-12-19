@@ -32,11 +32,19 @@ public final class LogCleaner {
     public record Summary(int filesChanged, int filesScanned, int removedLines, int errors) {
     }
 
+    public record ExportResult(Path file, boolean changed, int removedLines, int redactedLines) {
+    }
+
     public static void cleanupOnShutdown(Path gameDir, PatternSet patterns, Runnable beforeRewrite) {
+        cleanupOnShutdown(gameDir, Scrubber.dropOnly(patterns), null, false, beforeRewrite);
+    }
+
+    public static void cleanupOnShutdown(Path gameDir, Scrubber scrubber, ScrubStats stats,
+                                         boolean scrubCrashReports, Runnable beforeRewrite) {
         if (!CLEANED.compareAndSet(false, true)) {
             return;
         }
-        if (gameDir == null || patterns == null || patterns.isEmpty()) {
+        if (gameDir == null || scrubber == null || scrubber.isEmpty()) {
             return;
         }
         try {
@@ -47,10 +55,13 @@ public final class LogCleaner {
                     LOGGER.warn("LogScrubber: could not close file appender cleanly: {}", t.toString());
                 }
             }
-            Summary summary = scrubLogsDirectory(gameDir.resolve("logs"), patterns);
-            if (summary.filesChanged() > 0 || summary.errors() > 0) {
-                LOGGER.info("LogScrubber cleaned {} file(s), removed {} line(s), {} error(s)",
-                    summary.filesChanged(), summary.removedLines(), summary.errors());
+            Summary summary = scrubLogsDirectory(gameDir.resolve("logs"), scrubber, stats);
+            Summary crashes = scrubCrashReports ? scrubCrashReportsDirectory(gameDir, scrubber, stats)
+                : new Summary(0, 0, 0, 0);
+            if (summary.filesChanged() > 0 || summary.errors() > 0 || crashes.filesChanged() > 0 || crashes.errors() > 0) {
+                LOGGER.info("LogScrubber cleaned {} log file(s), removed {} line(s), {} crash file(s), {} error(s)",
+                    summary.filesChanged(), summary.removedLines(), crashes.filesChanged(),
+                    summary.errors() + crashes.errors());
             }
         } catch (Throwable t) {
             LOGGER.warn("LogScrubber cleanup failed: {}", t.toString());
@@ -58,7 +69,11 @@ public final class LogCleaner {
     }
 
     public static Summary scrubLogsDirectory(Path logsDir, PatternSet patterns) {
-        if (logsDir == null || patterns == null || patterns.isEmpty() || !Files.isDirectory(logsDir)) {
+        return scrubLogsDirectory(logsDir, Scrubber.dropOnly(patterns), null);
+    }
+
+    public static Summary scrubLogsDirectory(Path logsDir, Scrubber scrubber, ScrubStats stats) {
+        if (logsDir == null || scrubber == null || scrubber.isEmpty() || !Files.isDirectory(logsDir)) {
             return new Summary(0, 0, 0, 0);
         }
 
@@ -66,7 +81,7 @@ public final class LogCleaner {
 
         Path latest = logsDir.resolve("latest.log");
         if (Files.isRegularFile(latest)) {
-            scrubPlainFile(latest, patterns, accumulator);
+            scrubPlainFile(latest, scrubber, stats, accumulator);
         }
 
         List<Path> files = new ArrayList<>();
@@ -91,16 +106,69 @@ public final class LogCleaner {
                 continue;
             }
             if (name.endsWith(".log.gz")) {
-                scrubGzipFile(path, patterns, accumulator);
+                scrubGzipFile(path, scrubber, stats, accumulator);
             } else if (name.endsWith(".log")) {
-                scrubPlainFile(path, patterns, accumulator);
+                scrubPlainFile(path, scrubber, stats, accumulator);
             }
         }
 
         return accumulator.toSummary();
     }
 
-    private static void scrubPlainFile(Path file, PatternSet patterns, Accumulator accumulator) {
+    public static Summary scrubCrashReportsDirectory(Path gameDir, Scrubber scrubber, ScrubStats stats) {
+        if (gameDir == null || scrubber == null || scrubber.isEmpty()) {
+            return new Summary(0, 0, 0, 0);
+        }
+        Path dir = gameDir.resolve("crash-reports");
+        if (!Files.isDirectory(dir)) {
+            return new Summary(0, 0, 0, 0);
+        }
+        Accumulator accumulator = new Accumulator();
+        List<Path> files = new ArrayList<>();
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.txt")) {
+            for (Path path : stream) {
+                if (path != null && Files.isRegularFile(path)) {
+                    files.add(path);
+                }
+            }
+        } catch (IOException e) {
+            accumulator.errors++;
+            LOGGER.warn("LogScrubber: could not list crash-reports directory: {}", e.toString());
+            return accumulator.toSummary();
+        }
+        files.sort(Comparator.comparing(path -> path.getFileName().toString()));
+        for (Path path : files) {
+            scrubPlainFile(path, scrubber, stats, accumulator);
+        }
+        return accumulator.toSummary();
+    }
+
+    public static boolean scrubFile(Path file, Scrubber scrubber, ScrubStats stats) {
+        if (file == null || scrubber == null || scrubber.isEmpty() || !Files.isRegularFile(file)) {
+            return false;
+        }
+        Accumulator accumulator = new Accumulator();
+        scrubPlainFile(file, scrubber, stats, accumulator);
+        return accumulator.changed > 0;
+    }
+
+    public static ExportResult exportCleanLog(Path gameDir, Scrubber scrubber) throws IOException {
+        if (gameDir == null || scrubber == null) {
+            throw new IOException("invalid export request");
+        }
+        Path logs = gameDir.resolve("logs");
+        Path latest = logs.resolve("latest.log");
+        if (!Files.isRegularFile(latest)) {
+            throw new IOException("logs/latest.log not found");
+        }
+        String text = new String(Files.readAllBytes(latest), StandardCharsets.UTF_8);
+        Scrubber.Result result = scrubber.scrub(text, null);
+        Path output = logs.resolve("latest-clean.log");
+        writeAtomically(output, result.text().getBytes(StandardCharsets.UTF_8));
+        return new ExportResult(output, result.changed(), result.removedLines(), result.redactedLines());
+    }
+
+    private static void scrubPlainFile(Path file, Scrubber scrubber, ScrubStats stats, Accumulator accumulator) {
         accumulator.scanned++;
         try {
             byte[] bytes = Files.readAllBytes(file);
@@ -108,7 +176,7 @@ public final class LogCleaner {
                 return;
             }
             String text = new String(bytes, StandardCharsets.UTF_8);
-            LogRecordScrubber.Result result = LogRecordScrubber.scrub(text, patterns);
+            Scrubber.Result result = scrubber.scrub(text, stats);
             if (!result.changed()) {
                 return;
             }
@@ -121,7 +189,7 @@ public final class LogCleaner {
         }
     }
 
-    private static void scrubGzipFile(Path file, PatternSet patterns, Accumulator accumulator) {
+    private static void scrubGzipFile(Path file, Scrubber scrubber, ScrubStats stats, Accumulator accumulator) {
         accumulator.scanned++;
         try {
             byte[] compressed = Files.readAllBytes(file);
@@ -138,7 +206,7 @@ public final class LogCleaner {
             }
 
             String text = new String(raw, StandardCharsets.UTF_8);
-            LogRecordScrubber.Result result = LogRecordScrubber.scrub(text, patterns);
+            Scrubber.Result result = scrubber.scrub(text, stats);
             if (!result.changed()) {
                 return;
             }
@@ -179,7 +247,6 @@ public final class LogCleaner {
         }
         return name.startsWith("hs_err_pid") && (name.endsWith(".log") || name.endsWith(".log.gz"));
     }
-
 
     private static final class Accumulator {
         int changed;

@@ -23,7 +23,7 @@ public final class PatternSet {
     }
 
     public static PatternSet compile(ScrubConfig config, Consumer<String> warnings) {
-        if (config == null || !config.enabled) {
+        if (config == null) {
             return empty();
         }
 
@@ -35,6 +35,16 @@ public final class PatternSet {
         int flags = config.caseInsensitive ? Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE : 0;
         compileAll(config.literal, false, flags, "literal", compiled, warnings);
         compileAll(config.regex, true, flags, "regex", compiled, warnings);
+        return new PatternSet(compiled);
+    }
+
+    public static PatternSet compileWhitelist(ScrubConfig config, Consumer<String> warnings) {
+        if (config == null) {
+            return empty();
+        }
+        List<Pattern> compiled = new ArrayList<>();
+        int flags = config.caseInsensitive ? Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE : 0;
+        compileAll(config.whitelist, true, flags, "whitelist", compiled, warnings);
         return new PatternSet(compiled);
     }
 

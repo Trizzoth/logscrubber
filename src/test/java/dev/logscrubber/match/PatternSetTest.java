@@ -51,6 +51,7 @@ class PatternSetTest {
     @Test
     void hideSelfAlwaysMatchesLogScrubberInAnyCase() {
         ScrubConfig config = new ScrubConfig();
+        config.hideSelf = true;
         config.caseInsensitive = false;
         config.literal = List.of();
         config.regex = List.of();
@@ -61,5 +62,15 @@ class PatternSetTest {
         assertTrue(patterns.matches("\t- logscrubber 1.0.0"));
         assertTrue(patterns.matches("[LogScrubber] warning"));
         assertFalse(patterns.matches("[Meteor] warning"));
+    }
+
+    @Test
+    void hideSelfIsOffByDefault() {
+        ScrubConfig config = new ScrubConfig();
+        config.literal = List.of();
+
+        PatternSet patterns = PatternSet.compile(config, null);
+
+        assertTrue(patterns.isEmpty());
     }
 }

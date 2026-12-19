@@ -3,7 +3,7 @@
   "id": "logscrubber",
   "version": "${version}",
   "name": "LogScrubber",
-  "description": "Filters configured patterns from Minecraft's latest.log in real time and scrubs archived logs on normal shutdown.",
+  "description": "Filters and redacts Minecraft's logs in real time, exports clean copies and scrubs archived logs and crash reports.",
   "authors": [
     "Trizzoth"
   ],

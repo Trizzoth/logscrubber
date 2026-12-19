@@ -4,19 +4,28 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.appender.rewrite.RewriteAppender;
+import org.apache.logging.log4j.core.config.AppenderRef;
 import org.apache.logging.log4j.core.config.Configuration;
+import org.apache.logging.log4j.core.config.LoggerConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import dev.logscrubber.match.PatternSet;
+import dev.logscrubber.clean.ScrubStats;
+import dev.logscrubber.clean.Scrubber;
 
 public final class AppenderHook {
     private static final Logger LOGGER = LoggerFactory.getLogger("LogScrubber");
     private static final Object LOCK = new Object();
+    private static final String REWRITE_NAME = "LogScrubberRewrite";
 
-    private static PatternSet patterns;
+    private static Scrubber scrubber;
+    private static ScrubStats stats;
+    private static boolean liveEnabled;
     private static Configuration attachedConfig;
-    private static Appender attachedAppender;
+    private static Appender attachedFileAppender;
+    private static RewriteAppender attachedRewriteAppender;
+    private static LoggerConfig attachedRoot;
     private static boolean listenerInstalled;
     private static boolean closed;
     private static boolean attaching;
@@ -24,12 +33,16 @@ public final class AppenderHook {
     private AppenderHook() {
     }
 
-    public static void install(PatternSet patternSet) {
+    public static void install(Scrubber newScrubber, boolean enableLive, ScrubStats newStats) {
         synchronized (LOCK) {
-            patterns = patternSet;
+            scrubber = newScrubber;
+            stats = newStats;
+            liveEnabled = enableLive;
             closed = false;
             attachedConfig = null;
-            attachedAppender = null;
+            attachedFileAppender = null;
+            attachedRewriteAppender = null;
+            attachedRoot = null;
             if (!listenerInstalled) {
                 try {
                     LoggerContext context = (LoggerContext) LogManager.getContext(false);
@@ -44,12 +57,14 @@ public final class AppenderHook {
                 }
             }
         }
-        ensureAttached();
+        if (enableLive) {
+            ensureAttached();
+        }
     }
 
     public static void ensureAttached() {
         synchronized (LOCK) {
-            if (closed || attaching || patterns == null || patterns.isEmpty()) {
+            if (closed || attaching || !liveEnabled || scrubber == null || scrubber.isEmpty()) {
                 return;
             }
             attaching = true;
@@ -62,7 +77,7 @@ public final class AppenderHook {
                 if (config == null) {
                     return;
                 }
-                if (config == attachedConfig && attachedAppender != null && attachedAppender.isStarted()) {
+                if (config == attachedConfig && isAttachedAlive()) {
                     return;
                 }
 
@@ -77,10 +92,16 @@ public final class AppenderHook {
                     return;
                 }
 
-                FileAppenderFilter filter = new FileAppenderFilter(patterns, config);
-                abstractAppender.addFilter(filter);
-                attachedConfig = config;
-                attachedAppender = fileAppender;
+                FileAppenderFilter filter = new FileAppenderFilter(scrubber, stats, config);
+                if (scrubber.hasRedaction()) {
+                    attachRewrite(config, fileAppender, filter);
+                } else {
+                    abstractAppender.addFilter(filter);
+                    attachedConfig = config;
+                    attachedFileAppender = fileAppender;
+                    attachedRewriteAppender = null;
+                    attachedRoot = null;
+                }
             } catch (Throwable t) {
                 LOGGER.warn("LogScrubber: could not attach live filter: {}", t.toString());
             } finally {
@@ -89,18 +110,82 @@ public final class AppenderHook {
         }
     }
 
+    private static boolean isAttachedAlive() {
+        if (attachedFileAppender == null || !attachedFileAppender.isStarted()) {
+            return false;
+        }
+        return attachedRewriteAppender == null || attachedRewriteAppender.isStarted();
+    }
+
+    private static void attachRewrite(Configuration config, Appender fileAppender, FileAppenderFilter filter) {
+        String targetName = fileAppender.getName();
+        LoggerConfig root = config.getRootLogger();
+        if (targetName == null || root == null) {
+            LOGGER.warn("LogScrubber: root logger or file appender name missing; live redaction not attached");
+            return;
+        }
+        ScrubbingRewritePolicy policy = new ScrubbingRewritePolicy(scrubber, stats, config);
+        AppenderRef[] refs = {AppenderRef.createAppenderRef(targetName, null, null)};
+        RewriteAppender rewrite = RewriteAppender.createAppender(REWRITE_NAME, null, refs, config, policy, null);
+        if (rewrite == null) {
+            LOGGER.warn("LogScrubber: could not create rewrite appender; live redaction not attached");
+            return;
+        }
+        config.addAppender(rewrite);
+        rewrite.start();
+        if (!rewrite.isStarted()) {
+            LOGGER.warn("LogScrubber: rewrite appender failed to start; live redaction not attached");
+            return;
+        }
+        root.removeAppender(targetName);
+        root.addAppender(rewrite, null, filter);
+        attachedConfig = config;
+        attachedFileAppender = fileAppender;
+        attachedRewriteAppender = rewrite;
+        attachedRoot = root;
+    }
+
     public static void detachAndClose() {
-        Appender appender;
+        Appender fileAppender;
+        RewriteAppender rewriteAppender;
+        LoggerConfig root;
         synchronized (LOCK) {
             closed = true;
-            appender = attachedAppender;
-            attachedAppender = null;
+            liveEnabled = false;
+            scrubber = null;
+            stats = null;
+            fileAppender = attachedFileAppender;
+            rewriteAppender = attachedRewriteAppender;
+            root = attachedRoot;
             attachedConfig = null;
-            patterns = null;
+            attachedFileAppender = null;
+            attachedRewriteAppender = null;
+            attachedRoot = null;
         }
-        if (appender != null) {
+        if (rewriteAppender != null) {
             try {
-                appender.stop();
+                if (root != null) {
+                    root.removeAppender(rewriteAppender.getName());
+                }
+                rewriteAppender.stop();
+            } catch (Throwable t) {
+                LOGGER.warn("LogScrubber: error detaching rewrite appender: {}", t.toString());
+            }
+        }
+        if (fileAppender == null) {
+            try {
+                LoggerContext context = (LoggerContext) LogManager.getContext(false);
+                Configuration config = context == null ? null : context.getConfiguration();
+                if (config != null) {
+                    fileAppender = findFileAppender(config);
+                }
+            } catch (Throwable t) {
+                LOGGER.warn("LogScrubber: could not locate file appender to close: {}", t.toString());
+            }
+        }
+        if (fileAppender != null) {
+            try {
+                fileAppender.stop();
             } catch (Throwable t) {
                 LOGGER.warn("LogScrubber: error closing file appender: {}", t.toString());
             }

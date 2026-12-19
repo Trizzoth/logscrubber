@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "dev.logscrubber.client.mixin.LogScrubberMixinPlugin",
   "client": [
+    "CrashReportMixin",
     "MinecraftCloseMixin",
     "ModMenuMixin"
   ],

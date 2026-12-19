@@ -14,20 +14,25 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
+import dev.logscrubber.clean.Scrubber;
 import dev.logscrubber.match.PatternSet;
 
 public final class ConfigLoader {
     public static final String FILE_NAME = "logscrubber.json";
     private static final Path CONFIG_PATH = Path.of("config", FILE_NAME);
-    private static final Set<String> KNOWN_FIELDS = Set.of("enabled", "caseInsensitive", "hideSelf", "literal", "regex");
+    private static final Set<String> KNOWN_FIELDS = Set.of(
+        "enabled", "caseInsensitive", "hideSelf", "liveFilter",
+        "redactUserPaths", "redactIdentity", "redactNetwork", "hideHardware",
+        "scrubCrashReports", "stats", "profile", "whitelist", "literal", "regex");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     private ConfigLoader() {
     }
 
-    public record LoadResult(ScrubConfig config, PatternSet patterns, boolean active, List<String> warnings) {
+    public record LoadResult(ScrubConfig config, PatternSet patterns, Scrubber scrubber, boolean active,
+                             List<String> warnings) {
         public static LoadResult inactive(ScrubConfig config, List<String> warnings) {
-            return new LoadResult(config, PatternSet.empty(), false, List.copyOf(warnings));
+            return new LoadResult(config, PatternSet.empty(), Scrubber.empty(), false, List.copyOf(warnings));
         }
     }
 
@@ -72,16 +77,16 @@ public final class ConfigLoader {
             return LoadResult.inactive(null, warnings);
         }
 
+        config.applyProfile(warnings::add);
+        Scrubber scrubber = Scrubber.compile(config, warnings::add);
         if (!config.enabled) {
-            return LoadResult.inactive(config, warnings);
+            return new LoadResult(config, scrubber.patterns(), scrubber, false, List.copyOf(warnings));
         }
-
-        PatternSet patterns = PatternSet.compile(config, warnings::add);
-        if (patterns.isEmpty()) {
+        if (scrubber.isEmpty()) {
             warnings.add("no valid patterns configured; doing nothing this session");
-            return LoadResult.inactive(config, warnings);
+            return new LoadResult(config, scrubber.patterns(), scrubber, false, List.copyOf(warnings));
         }
 
-        return new LoadResult(config, patterns, true, List.copyOf(warnings));
+        return new LoadResult(config, scrubber.patterns(), scrubber, true, List.copyOf(warnings));
     }
 }
