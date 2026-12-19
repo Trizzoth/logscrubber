@@ -6,9 +6,18 @@ A small client-side Fabric mod for Minecraft 1.21.11 that filters and redacts Mi
 
 No Fabric API, Meteor Client or other runtime dependencies are required.
 
+[![Build](https://github.com/Trizzoth/logscrubber/actions/workflows/build.yml/badge.svg)](https://github.com/Trizzoth/logscrubber/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/Trizzoth/logscrubber)](https://github.com/Trizzoth/logscrubber/releases/latest)
+[![Minecraft 1.21.11](https://img.shields.io/badge/Minecraft-1.21.11-green.svg)](#install)
+[![Fabric Loader 0.19.3+](https://img.shields.io/badge/Fabric%20Loader-0.19.3%2B-blue.svg)](#install)
+[![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](#install)
+[![License MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+> **Default behavior:** live filtering is ON and all four privacy redactions are OFF. `hideSelf` defaults to `false` (not hidden), so LogScrubber **appears in Mod Menu by default** when Mod Menu is installed. It only disappears from Mod Menu after you turn on **Hide self** (or apply the **Ghost** profile, which sets `hideSelf: true`) and restart once.
+
 ## Features
 
-- **Real-time filter and redaction (default ON):** wraps the vanilla `File` Log4j appender with a `RewriteAppender`. Matching log events are dropped before they reach `latest.log`, and restored events have their message, stack trace and thread name redacted before writing. At `preLaunch` it also rewrites the already-written startup banner/mod list in `latest.log` in place through the appender's own file handle, so while you are playing the file is already clean. Because cleanup happens before disk, the cleaned result survives ALT+F4, crashes and forced kills. The console is left untouched.
+- **Real-time filter (default ON):** wraps the vanilla `File` Log4j appender with a `RewriteAppender`. Matching log events are dropped before they reach `latest.log`, and restored events have their message, stack trace and thread name redacted before writing. At `preLaunch` it also rewrites the already-written startup banner/mod list in `latest.log` in place through the appender's own file handle, so while you are playing the file is already clean. Because cleanup happens before disk, the cleaned result survives ALT+F4, crashes and forced kills. The console is left untouched.
 - **Clean shutdown:** on normal client exit, rewrites `logs/latest.log`, `logs/*.log.gz` and `logs/*.log` with the same rules. Files are only rewritten when something changes. Log files and gzip archives are never deleted: Minecraft's rolled `logs/YYYY-MM-DD-N.log.gz` files stay in `logs/` and are cleaned in place.
 - **Optional redaction categories (all OFF by default):**
   - `redactUserPaths`: replaces `C:\Users\<name>\...` and short names such as `EXAMPLE~1` with `C:\Users\<user>\...`.
@@ -30,9 +39,9 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 
 ## Install
 
-1. Use Fabric Loader `0.19.3` or newer on Minecraft `1.21.11` with Java 21.
+1. Use Fabric Loader `0.19.3` or newer on Minecraft `1.21.11` with Java 21. Mod Menu is optional but recommended for the in-game settings screens.
 2. Drop `logscrubber-1.0.6.jar` into the instance's `mods` folder.
-3. Launch the game once. LogScrubber creates `config/logscrubber.json` with defaults.
+3. Launch the game once. LogScrubber creates `config/logscrubber.json` with defaults and appears in Mod Menu (unless you later enable `hideSelf`).
 4. Edit the config and restart the game, or use the Mod Menu settings screen.
 
 LogScrubber is a normal Fabric mod, not a Meteor addon. It can be used with or without Meteor Client.
@@ -51,7 +60,7 @@ Open the mods list, select LogScrubber and open its settings. The screen has:
 
 Toggles save to `config/logscrubber.json` immediately. Runtime behavior (live filter, redaction, crash reports, stats) applies after restarting the game. Turning **Hide LogScrubber** ON opens an info screen explaining the restart requirement. After restarting with `hideSelf: true`, LogScrubber is absent from Mod Menu and its log lines are dropped; to show it again, edit `config/logscrubber.json` and set `"hideSelf": false`, then restart. If the JSON is malformed, the screen shows an error instead of overwriting it.
 
-LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteorist, TrouserStreak/Baritone), Wurst, Asteroid, Box Client, FireClient, NiceWurst and Optix Client, and with Mod Menu installed and absent.
+LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteorist, TrouserStreak/Baritone), Wurst, Asteroid, Box Client, FireClient, NiceWurst and Optix Client, and with Mod Menu installed and absent. It was also verified alongside OpSec, ExploitPreventer and UI Utils.
 
 ## Configuration
 
@@ -126,7 +135,7 @@ LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteori
 | `redactIdentity` | `false` | Hide nick, UUID and session name in `Setting user:`, `logged in`, session and `[voicechat]` lines. |
 | `redactNetwork` | `false` | Hide URLs, external IPs with ports, `host:port`, local ports, `port N`, and mod API hosts. Version strings like `1.6.0.1` and `.java:123` stack frames are left alone. |
 | `hideHardware` | `false` | Hide GPU/audio device names, OpenGL ICD paths and versions, OpenGL Vendor/Renderer/Version lines and driver versions. |
-| `scrubCrashReports` | `false` | Apply the same rules to `crash-reports/*.txt`, immediately when saved and on normal shutdown. |
+| `scrubCrashReports` | `false` | Apply the same rules to `crash-reports/*.txt`, immediately when saved, at startup for existing reports, and on normal shutdown. |
 | `stats` | `true` | Keep per-category counters for the settings and preview screens. |
 | `profile` | `"custom"` | `"custom"` uses the toggles above; `"default"` resets toggles to defaults; `"daily"` forces user paths + identity ON and everything else OFF; `"privacy"` forces all four redactions and crash report scrubbing ON; `"ghost"` (for cheat clients) turns on `liveFilter`, `stats`, `scrubCrashReports` and `hideSelf` and turns all four redactions OFF; legacy `"support"` maps to `privacy`. Selecting a profile in JSON overrides the toggles at load. |
 | `hiddenMods` | `[]` | Mod ids (for example `"opsec"`, `"autism"` or `"fabric-api"`) whose lines are dropped from logs, exports and crash reports. Matching ignores case, treats `-`, `_` and spaces as equivalent, also matches the loaded mod display name when the id differs from it, and drops events whose Log4j logger name matches the id. Hidden mods override the whitelist and are not removed from Mod Menu. |
@@ -172,7 +181,7 @@ What this means in practice:
 
 - In 1.21.11 an uncaught client crash logs the exception through Log4j (the live filter still applies to matching events), writes a report to `crash-reports/crash-YYYY-MM-DD_HH.MM.SS-client.txt`, prints the report to standard output/launcher console and exits with code `-1`. There is no in-game crash screen in this version.
 - Fabric API's `fabric-crash-report-info-v1` adds a `Fabric Mods` section to crash reports, and some clients (for example Meteor Client) add their own sections listing active modules.
-- With `scrubCrashReports: true`, LogScrubber mixes into `CrashReport.saveToFile` and rewrites the saved `.txt` immediately with the same drop/redaction rules. It also scrubs existing `crash-reports/*.txt` on normal shutdown. The console copy printed by the game is not intercepted.
+- With `scrubCrashReports: true`, LogScrubber mixes into `CrashReport.saveToFile` and rewrites the saved `.txt` immediately with the same drop/redaction rules. It also scrubs existing `crash-reports/*.txt` at startup and on normal shutdown. The console copy printed by the game is not intercepted.
 - The shutdown cleanup runs from `Minecraft.close()`, which is not called on a crash or forced kill. With `liveFilter: true` (default), the startup lines were already cleaned at `preLaunch` and every later line is cleaned before it is written, so `latest.log` is already clean on disk if the game crashes or is closed with ALT+F4.
 - `hs_err_pid*.log`, `debug.log`, launcher logs and server logs are never modified.
 
@@ -186,7 +195,7 @@ What this means in practice:
 | `logs/*.log` | Other plain log files in `logs/`. | Scrubbed on normal shutdown, except `debug.log` and `hs_err_pid*.log`. |
 | `logs/*.log.gz` | Other gzip log files in `logs/`. | Scrubbed on normal shutdown, except `debug.log.gz`. Corrupt archives are left untouched. |
 | `logs/debug.log`, `logs/hs_err_pid*.log` | Diagnostic logs some setups create; `hs_err_pid*` is the JVM fatal error log. | Never modified. |
-| `crash-reports/*.txt` | Crash reports. | Scrubbed immediately when saved and on shutdown only if `scrubCrashReports` is `true`; otherwise never modified. |
+| `crash-reports/*.txt` | Crash reports. | Scrubbed immediately when saved, at startup and on shutdown only if `scrubCrashReports` is `true`; otherwise never modified. |
 | Launcher logs, telemetry | Outside the instance's `logs/`. | Never modified. |
 
 ## Limits
