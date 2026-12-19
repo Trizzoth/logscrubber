@@ -2,10 +2,13 @@ package dev.logscrubber.config;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -16,12 +19,13 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 import dev.logscrubber.clean.Scrubber;
+import dev.logscrubber.i18n.Lang;
 
 public final class ConfigLoader {
     public static final String FILE_NAME = "logscrubber.json";
     private static final Path CONFIG_PATH = Path.of("config", FILE_NAME);
     private static final Set<String> KNOWN_FIELDS = Set.of(
-        "enabled", "caseInsensitive", "hideSelf", "liveFilter",
+        "enabled", "language", "caseInsensitive", "hideSelf", "liveFilter",
         "redactUserPaths", "redactIdentity", "redactNetwork", "hideHardware",
         "scrubCrashReports", "stats", "profile", "whitelist", "hiddenMods", "literal", "regex");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -37,7 +41,18 @@ public final class ConfigLoader {
 
     public static void save(Path configDir, ScrubConfig config) throws IOException {
         Files.createDirectories(configDir);
-        Files.writeString(configDir.resolve(FILE_NAME), GSON.toJson(config) + System.lineSeparator(), StandardCharsets.UTF_8);
+        Path target = configDir.resolve(FILE_NAME);
+        Path temp = Files.createTempFile(configDir, "." + FILE_NAME + ".", ".tmp");
+        try {
+            Files.writeString(temp, GSON.toJson(config) + System.lineSeparator(), StandardCharsets.UTF_8);
+            try {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
     }
 
     public static LoadResult load(Path configDir) {
@@ -80,6 +95,17 @@ public final class ConfigLoader {
             return LoadResult.inactive(null, warnings);
         }
 
+        if (config.language == null) {
+            config.language = Lang.DEFAULT;
+        } else {
+            String requested = config.language.trim().toLowerCase(Locale.ROOT);
+            if (!Lang.isSupported(requested)) {
+                warnings.add("unknown language '" + config.language + "' ignored; using " + Lang.DEFAULT);
+                config.language = Lang.DEFAULT;
+            } else {
+                config.language = requested;
+            }
+        }
         config.applyProfile(warnings::add);
         Scrubber scrubber = Scrubber.compile(config, warnings::add, modNameResolver);
         if (!config.enabled) {

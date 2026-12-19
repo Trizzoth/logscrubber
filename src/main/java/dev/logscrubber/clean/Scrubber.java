@@ -258,10 +258,6 @@ public final class Scrubber {
             }
             for (String raw : record) {
                 String content = stripEnding(raw);
-                if (whitelist.matches(content)) {
-                    out.append(raw);
-                    continue;
-                }
                 String redacted = redactLine(content, stats);
                 if (!redacted.equals(content)) {
                     changed = true;
@@ -292,10 +288,6 @@ public final class Scrubber {
         int redactedLines = 0;
         for (String raw : lines) {
             String content = stripEnding(raw);
-            if (whitelist.matches(content)) {
-                out.append(raw);
-                continue;
-            }
             String redacted = redactLine(content, stats);
             if (!redacted.equals(content)) {
                 changed = true;
@@ -336,9 +328,6 @@ public final class Scrubber {
                     break;
                 }
                 String content = stripEnding(raw);
-                if (whitelist.matches(content)) {
-                    continue;
-                }
                 String redacted = redactLine(content, null);
                 if (!redacted.equals(content)) {
                     result.add(new PreviewLine(content, redacted, false));

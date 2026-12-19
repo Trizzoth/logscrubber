@@ -1,0 +1,40 @@
+# AGENTS.md — LogScrubber
+
+Standalone **client-side Fabric mod** for Minecraft 1.21.11 / Java 21 (mod id `logscrubber`, repo `Trizzoth/logscrubber`). It is **not** a Meteor addon. No Fabric API at runtime; Mod Menu is optional (`modCompileOnly`).
+
+## Build and test
+
+`java` is not on PATH here. Use a JDK 21 (PrismLauncher's `java-runtime-delta` works):
+
+```bash
+export JAVA_HOME="$HOME/AppData/Roaming/PrismLauncher/java/java-runtime-delta"
+./gradlew test build --no-daemon --console=plain
+```
+
+- Single test: `./gradlew test --no-daemon --tests 'dev.logscrubber.clean.ScrubberTest'`
+- Output: `build/libs/logscrubber-<mod_version>.jar`. JUnit 5, 42 tests.
+- CI (`.github/workflows/build.yml`) runs `./gradlew build --no-daemon` on push/PR and uploads the jar.
+
+## Architecture
+
+- `src/main` = preLaunch/common (config, matching, Scrubber, LogCleaner, Log4j hook); `src/client` = client entrypoint, screens, mixins (Loom `splitEnvironmentSourceSets`). `fabric.mod.json` version is expanded from `gradle.properties` `mod_version`.
+- `LogScrubberMod` (`preLaunch`): loads config **once** (all config edits need a restart), compiles `Scrubber`, installs `AppenderHook`, exposes shutdown/crash hooks.
+- `AppenderHook`: wraps only the vanilla Log4j `RollingRandomAccessFile` appender (console and launcher stay untouched). With redaction it uses `RewriteAppender` + `ScrubbingRewritePolicy`; otherwise a direct `FileAppenderFilter`. On attach it rewrites already-written startup lines in `latest.log` in place through the appender manager's reflected `RandomAccessFile` (skips files >32 MB), and re-attaches on Log4j reconfiguration.
+- `Scrubber` is the single rules engine for live events, shutdown cleanup, export, preview and crash reports. Drop matching is **per log event**: if any non-whitelisted line of a multi-line stack trace matches, the whole event is dropped.
+- `hiddenMods` resolves each id plus its Fabric Loader display name at load; the live filter also checks the Log4j logger name. `hideSelf` removes the Mod Menu entry via `ModMenuMixin`, which `LogScrubberMixinPlugin` applies only when Mod Menu is loaded (reflection + `remap = false`).
+- Shutdown: `MinecraftCloseMixin` -> `LogScrubberMod.onClientStopping` -> `LogCleaner.cleanupOnShutdown`. Crash reports: `CrashReportMixin` -> `scrubCrashReport`, only when `scrubCrashReports` is on (also scrubbed at startup).
+- UI text lives in `src/main/resources/assets/logscrubber/lang/{en_us,es_es,pt_br}.json` and is read through `dev.logscrubber.i18n.Lang`. Every new UI string needs all three files; `LangTest` enforces equal keys and placeholders. The language button in each screen's top-right corner cycles and saves `language`.
+
+## Hard invariants
+
+- **Never delete or rename logs** (including rolled `logs/YYYY-MM-DD-N.log.gz`); clean in place. Write only inside the Minecraft instance folder (`logs/`, `crash-reports/`, `config/`). Never modify `debug.log` or `hs_err_pid*.log`.
+- Malformed or non-object JSON config must never be overwritten; disable filtering for that session with `Config warning: ...` lines that do not contain `logscrubber` (so they survive `hideSelf`).
+- Profiles only reset/apply toggle booleans; they never erase `literal`, `regex`, `whitelist` or `hiddenMods`. Legacy `support` maps to `privacy`. `ghost` is the cheat-client profile: only `liveFilter`, `stats`, `scrubCrashReports`, `hideSelf` ON, all redactions OFF.
+- Four redaction categories default OFF; `hideSelf` defaults OFF. `caseInsensitive` affects only `literal`, `regex`, `whitelist`; `hideSelf` and `hiddenMods` are always case-insensitive and override the whitelist.
+- UI screens save immediately, but runtime behavior only changes after restart. Use the custom widgets (`LogScrubberButton`, `LogScrubberModButton`, `LogScrubberUi`) instead of vanilla gray buttons. In-game mod icon is `src/main/resources/assets/logscrubber/icon.png`; root `assets/` holds logo/icon sources.
+
+## Verification and release
+
+- In-game test harnesses live outside this repo (temp dir + PrismLauncher `LogScrubber Test` / Wurst instances). Do not touch the user's normal instances. They check screens, live filtering after forced kill, gzip rollover, crash reports and `hideSelf`.
+- Release flow: bump `mod_version` in `gradle.properties` and the jar name in `README.md`, commit/push, wait for CI green, tag `vX.Y.Z` and attach `logscrubber-X.Y.Z.jar` with its SHA-256.
+- Repo is public: no user paths, IPs, tokens or personal log content in committed files. Use placeholders.

@@ -127,7 +127,7 @@ class ScrubberTest {
     }
 
     @Test
-    void whitelistKeepsLinesFromRedactionAndDropButSelfStillHides() {
+    void whitelistBlocksDropButRedactionStillAppliesAndSelfStillHides() {
         ScrubConfig config = base();
         config.hideSelf = true;
         config.literal = List.of("Meteor");
@@ -137,8 +137,10 @@ class ScrubberTest {
 
         String mixin = "[main/WARN]: Reference map 'x.refmap.json' could not be read from C:\\Users\\ExampleUser\\x";
         Scrubber.Result mixinResult = scrubber.scrub(mixin + "\n", null);
-        assertFalse(mixinResult.changed());
-        assertEquals(mixin + "\n", mixinResult.text());
+        assertTrue(mixinResult.changed());
+        assertEquals("[main/WARN]: Reference map 'x.refmap.json' could not be read from C:\\Users\\<user>\\x\n",
+            mixinResult.text());
+        assertEquals(1, mixinResult.redactedLines());
 
         Scrubber.Result self = scrubber.scrub("[main/INFO]: [LogScrubber] hidden?\n", null);
         assertTrue(self.changed());
@@ -148,6 +150,10 @@ class ScrubberTest {
         Scrubber.Result dropped = scrubber.scrub("[main/INFO]: Meteor at C:\\Users\\ExampleUser\\x\n", null);
         assertTrue(dropped.changed());
         assertEquals("", dropped.text());
+
+        Scrubber.Result kept = scrubber.scrub("[main/INFO]: Reference map 'y' could not be read\n", null);
+        assertFalse(kept.changed());
+        assertEquals("[main/INFO]: Reference map 'y' could not be read\n", kept.text());
     }
 
     @Test

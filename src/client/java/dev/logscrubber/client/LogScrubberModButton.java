@@ -1,5 +1,6 @@
 package dev.logscrubber.client;
 
+import dev.logscrubber.i18n.Lang;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -46,7 +47,8 @@ final class LogScrubberModButton extends Button {
         graphics.fill(left + 1, top + 1, left + 4, bottom - 1, hidden ? 0xFFFF6B6B : 0xFF35D0BA);
 
         Font font = Minecraft.getInstance().font;
-        int pillWidth = 46;
+        String pillText = hidden ? Lang.t("mods.hidden") : Lang.t("mods.shown");
+        int pillWidth = font.width(pillText) + 12;
         int pillHeight = 12;
         int pillX = right - pillWidth - 6;
         int pillY = top + (height - pillHeight) / 2;
@@ -56,7 +58,6 @@ final class LogScrubberModButton extends Button {
 
         graphics.fill(pillX, pillY, pillX + pillWidth, pillY + pillHeight, hidden ? 0xFFFF6B6B : 0x8835D0BA);
         graphics.fill(pillX + 1, pillY + 1, pillX + pillWidth - 1, pillY + pillHeight - 1, hidden ? 0xFF401C24 : 0xFF1A2F30);
-        String pillText = hidden ? "HIDDEN" : "SHOWN";
         graphics.drawCenteredString(font, pillText, pillX + pillWidth / 2, pillY + 2,
             hidden ? 0xFFFF9AA2 : 0xFF9BA0B4);
     }

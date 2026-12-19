@@ -61,6 +61,13 @@ public final class LogScrubberMod implements PreLaunchEntrypoint {
             activeScrubber = result.scrubber();
             hideSelfActive = config.hideSelf;
             AppenderHook.install(result.scrubber(), config.liveFilter, config.stats ? STATS : null);
+            if (config.scrubCrashReports) {
+                try {
+                    LogCleaner.scrubCrashReportsDirectory(dir, result.scrubber(), config.stats ? STATS : null);
+                } catch (Throwable t) {
+                    LOGGER.warn("LogScrubber: could not scrub existing crash reports: {}", t.toString());
+                }
+            }
         } catch (Throwable t) {
             activeScrubber = null;
             activeConfig = null;

@@ -10,10 +10,10 @@ import dev.logscrubber.LogScrubberMod;
 import dev.logscrubber.clean.Scrubber;
 import dev.logscrubber.config.ConfigLoader;
 import dev.logscrubber.config.ScrubConfig;
+import dev.logscrubber.i18n.Lang;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -55,7 +55,7 @@ public final class LogScrubberPreviewScreen extends Screen {
     private Button sourceButton;
 
     public LogScrubberPreviewScreen(Screen parent) {
-        super(Component.literal("LogScrubber Preview"));
+        super(Component.literal(Lang.t("preview.title")));
         this.parent = parent;
         this.configDir = FabricLoader.getInstance().getGameDir().resolve("config");
     }
@@ -64,7 +64,12 @@ public final class LogScrubberPreviewScreen extends Screen {
     protected void init() {
         ConfigLoader.LoadResult result = ConfigLoader.load(configDir);
         config = result.config();
-        scrubber = result.scrubber();
+        if (config != null) {
+            Lang.setLanguage(config.language);
+            scrubber = config.enabled ? result.scrubber() : Scrubber.empty();
+        } else {
+            scrubber = result.scrubber();
+        }
         page = 0;
         sampleMode = false;
         error = null;
@@ -80,7 +85,7 @@ public final class LogScrubberPreviewScreen extends Screen {
         latestEntries = List.of();
         sampleEntries = List.of();
         if (config == null) {
-            error = "Config file has errors; fix config/logscrubber.json";
+            error = Lang.t("error.config");
             entries = List.of();
         } else {
             String latestText = readLatestLog();
@@ -92,25 +97,41 @@ public final class LogScrubberPreviewScreen extends Screen {
             entries = sampleMode ? sampleEntries : latestEntries;
         }
 
+        addRenderableWidget(LogScrubberUi.languageButton(panelX + panelW - 40, panelY + 5, this::cycleLanguage));
+
         int gap = 3;
         int buttonWidth = (innerW - gap * 3) / 4;
         int buttonY = panelY + panelH - 26;
         prevButton = addRenderableWidget(LogScrubberUi.button(innerX, buttonY, buttonWidth, 20,
-            LogScrubberUi.colored("Prev", LogScrubberUi.TEXT), () -> changePage(-1),
+            LogScrubberUi.colored(Lang.t("button.prev"), LogScrubberUi.TEXT), () -> changePage(-1),
             LogScrubberButton.Variant.NORMAL));
         nextButton = addRenderableWidget(LogScrubberUi.button(innerX + buttonWidth + gap, buttonY, buttonWidth, 20,
-            LogScrubberUi.colored("Next", LogScrubberUi.TEXT), () -> changePage(1),
+            LogScrubberUi.colored(Lang.t("button.next"), LogScrubberUi.TEXT), () -> changePage(1),
             LogScrubberButton.Variant.NORMAL));
         sourceButton = addRenderableWidget(LogScrubberUi.button(innerX + (buttonWidth + gap) * 2, buttonY,
             buttonWidth, 20, sourceLabel(), this::toggleSource, LogScrubberButton.Variant.NORMAL)
-            .withTooltip("Switch between logs/latest.log and the built-in sample"));
+            .withTooltip(Lang.t("tip.previewSource")));
         addRenderableWidget(LogScrubberUi.button(innerX + (buttonWidth + gap) * 3, buttonY, buttonWidth, 20,
-            LogScrubberUi.colored("Back", LogScrubberUi.TEXT), this::onClose, LogScrubberButton.Variant.PRIMARY));
+            LogScrubberUi.colored(Lang.t("button.back"), LogScrubberUi.TEXT), this::onClose,
+            LogScrubberButton.Variant.PRIMARY));
         updateButtons();
     }
 
+    private void cycleLanguage() {
+        String next = Lang.next();
+        if (config != null) {
+            config.language = next;
+            try {
+                ConfigLoader.save(configDir, config);
+            } catch (IOException ignored) {
+                // The language still changes for this screen even if saving fails.
+            }
+        }
+        rebuildWidgets();
+    }
+
     private Component sourceLabel() {
-        return LogScrubberUi.colored(sampleMode ? "Latest" : "Sample", LogScrubberUi.TEXT);
+        return LogScrubberUi.colored(Lang.t(sampleMode ? "button.latest" : "button.sample"), LogScrubberUi.TEXT);
     }
 
     private String readLatestLog() {
@@ -119,10 +140,8 @@ public final class LogScrubberPreviewScreen extends Screen {
             return "";
         }
         try {
-            byte[] bytes = Files.readAllBytes(latest);
-            int length = Math.min(bytes.length, 300_000);
-            return new String(bytes, 0, length, StandardCharsets.UTF_8);
-        } catch (IOException e) {
+            return new String(Files.readAllBytes(latest), StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException e) {
             return "";
         }
     }
@@ -167,18 +186,17 @@ public final class LogScrubberPreviewScreen extends Screen {
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.drawCenteredString(font, LogScrubberUi.bold("LogScrubber Preview", LogScrubberUi.TEXT),
+        guiGraphics.drawCenteredString(font, LogScrubberUi.bold(Lang.t("preview.title"), LogScrubberUi.TEXT),
             width / 2, panelY + 7, 0xFFFFFF);
         if (error != null) {
             LogScrubberUi.centered(guiGraphics, font, error, width / 2, panelY + 70, LogScrubberUi.BAD, innerW);
             return;
         }
-        String source = (sampleMode ? "Source: built-in sample" : "Source: logs/latest.log")
-            + "  |  " + entries.size() + " censored line(s)";
+        String source = Lang.t(sampleMode ? "preview.source.sample" : "preview.source.latest", entries.size());
         LogScrubberUi.centered(guiGraphics, font, source, width / 2, panelY + 19, LogScrubberUi.MUTED, innerW);
         String stats = config != null && config.stats
             ? LogScrubberConfigScreen.statsLine(LogScrubberMod.stats())
-            : "Stats: OFF";
+            : Lang.t("stats.off");
         LogScrubberUi.centered(guiGraphics, font, stats, width / 2, panelY + 31, LogScrubberUi.MUTED, innerW);
         guiGraphics.fill(panelX + 10, panelY + 43, panelX + panelW - 10, panelY + 44, LogScrubberUi.ACCENT_DIM);
 
@@ -187,11 +205,11 @@ public final class LogScrubberPreviewScreen extends Screen {
         if (entries.isEmpty()) {
             String message;
             if (scrubber == null || scrubber.isEmpty()) {
-                message = "No censorship rules are active. Turn on redactions or add drop patterns.";
+                message = Lang.t("preview.empty.noRules");
             } else if (!sampleMode) {
-                message = "No lines in logs/latest.log would be censored with the current config.";
+                message = Lang.t("preview.empty.latest");
             } else {
-                message = "No sample lines matched the current rules.";
+                message = Lang.t("preview.empty.sample");
             }
             LogScrubberUi.centered(guiGraphics, font, message, width / 2, panelY + panelH / 2 - 10,
                 LogScrubberUi.MUTED, innerW);
@@ -221,7 +239,7 @@ public final class LogScrubberPreviewScreen extends Screen {
                 }
             }
         }
-        LogScrubberUi.centered(guiGraphics, font, "Page " + (page + 1) + "/" + pageCount(), width / 2,
+        LogScrubberUi.centered(guiGraphics, font, Lang.t("preview.page", page + 1, pageCount()), width / 2,
             panelY + panelH - 40, LogScrubberUi.MUTED, innerW);
     }
 

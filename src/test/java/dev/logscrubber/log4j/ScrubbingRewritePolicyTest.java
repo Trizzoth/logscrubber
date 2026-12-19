@@ -110,7 +110,7 @@ class ScrubbingRewritePolicyTest {
     }
 
     @Test
-    void whitelistedLineIsNotRewritten() {
+    void whitelistedLineIsKeptButPrivatePathIsStillRedacted() {
         LoggerContext context = new LoggerContext("test");
         ScrubConfig config = new ScrubConfig();
         config.hideSelf = false;
@@ -123,6 +123,12 @@ class ScrubbingRewritePolicyTest {
         LogEvent original = event(Level.WARN, "main",
             "Reference map 'x.refmap.json' could not be read from C:\\Users\\ExampleUser\\x", null);
 
-        assertSame(original, policy.rewrite(original));
+        LogEvent rewritten = policy.rewrite(original);
+
+        assertNotSame(original, rewritten);
+        String body = rewritten.getMessage().getFormattedMessage();
+        assertTrue(body.contains("Reference map 'x.refmap.json' could not be read"));
+        assertTrue(body.contains("C:\\Users\\<user>\\x"));
+        assertFalse(body.contains("ExampleUser"));
     }
 }

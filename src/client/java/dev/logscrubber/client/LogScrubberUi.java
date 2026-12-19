@@ -1,5 +1,6 @@
 package dev.logscrubber.client;
 
+import dev.logscrubber.i18n.Lang;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -52,6 +53,11 @@ final class LogScrubberUi {
     static LogScrubberButton button(int x, int y, int width, int height, Component label, Runnable action,
                                     LogScrubberButton.Variant variant) {
         return new LogScrubberButton(x, y, width, height, label, b -> action.run(), variant);
+    }
+
+    static LogScrubberButton languageButton(int x, int y, Runnable onCycle) {
+        return button(x, y, 34, 16, colored(Lang.shortCode(), TEXT), onCycle, LogScrubberButton.Variant.NORMAL)
+            .withTooltip(Lang.t("language.tooltip", Lang.nativeName()));
     }
 
     static void pill(GuiGraphics graphics, Font font, String text, int x, int y, int background, int border, int color) {

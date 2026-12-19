@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
+import dev.logscrubber.i18n.Lang;
+
 public final class ScrubConfig {
     public static final String PROFILE_CUSTOM = "custom";
     public static final String PROFILE_DEFAULT = "default";
@@ -13,6 +15,7 @@ public final class ScrubConfig {
     public static final String PROFILE_GHOST = "ghost";
 
     public boolean enabled = true;
+    public String language = Lang.DEFAULT;
     public boolean caseInsensitive = true;
     public boolean hideSelf = false;
     public boolean liveFilter = true;

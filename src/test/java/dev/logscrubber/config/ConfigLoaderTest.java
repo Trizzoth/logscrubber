@@ -34,6 +34,7 @@ class ConfigLoaderTest {
         assertFalse(config.scrubCrashReports);
         assertTrue(config.stats);
         assertEquals(ScrubConfig.PROFILE_CUSTOM, config.profile);
+        assertEquals("en_us", config.language);
         assertTrue(config.whitelist.size() == 1);
         assertTrue(config.hiddenMods.isEmpty());
         PatternSet patterns = result.scrubber().patterns();

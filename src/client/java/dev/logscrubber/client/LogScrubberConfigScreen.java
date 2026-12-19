@@ -10,10 +10,9 @@ import dev.logscrubber.clean.ScrubStats;
 import dev.logscrubber.clean.Scrubber;
 import dev.logscrubber.config.ConfigLoader;
 import dev.logscrubber.config.ScrubConfig;
+import dev.logscrubber.i18n.Lang;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -34,7 +33,7 @@ public final class LogScrubberConfigScreen extends Screen {
     private int innerW;
 
     public LogScrubberConfigScreen(Screen parent) {
-        super(Component.literal("LogScrubber Settings"));
+        super(Component.literal(Lang.t("config.title")));
         this.parent = parent;
         this.configDir = FabricLoader.getInstance().getGameDir().resolve("config");
     }
@@ -43,6 +42,9 @@ public final class LogScrubberConfigScreen extends Screen {
     protected void init() {
         ConfigLoader.LoadResult result = ConfigLoader.load(configDir);
         config = result.config();
+        if (config != null) {
+            Lang.setLanguage(config.language);
+        }
         error = null;
 
         panelW = Math.min(width - 12, 360);
@@ -57,72 +59,84 @@ public final class LogScrubberConfigScreen extends Screen {
         int rightX = innerX + columnWidth + columnGap;
         int startY = panelY + 46;
 
-        if (config == null) {
-            note = "Config file has errors; fix config/logscrubber.json";
-        } else {
-            addToggle(leftX, startY, columnWidth, "Mod enabled: ", () -> config.enabled,
-                () -> config.enabled = !config.enabled, false, null);
-            addToggle(leftX, startY + ROW_STEP, columnWidth, "Case insensitive: ", () -> config.caseInsensitive,
-                () -> config.caseInsensitive = !config.caseInsensitive, false, null);
-            addToggle(leftX, startY + ROW_STEP * 2, columnWidth, "Live filter: ", () -> config.liveFilter,
-                () -> config.liveFilter = !config.liveFilter, true, "Drop and redact every line before it is written");
-            addToggle(leftX, startY + ROW_STEP * 3, columnWidth, "Hide self: ", () -> config.hideSelf,
-                () -> config.hideSelf = !config.hideSelf, true, "Hide LogScrubber from Mod Menu and logs");
-            addToggle(leftX, startY + ROW_STEP * 4, columnWidth, "Crash reports: ", () -> config.scrubCrashReports,
-                () -> config.scrubCrashReports = !config.scrubCrashReports, true,
-                "Scrub crash-reports/*.txt with the same rules");
+        addRenderableWidget(LogScrubberUi.languageButton(panelX + panelW - 40, panelY + 5, this::cycleLanguage));
 
-            addToggle(rightX, startY, columnWidth, "User paths: ", () -> config.redactUserPaths,
-                () -> config.redactUserPaths = !config.redactUserPaths, true, "Replace C:\\Users\\<name> with <user>");
-            addToggle(rightX, startY + ROW_STEP, columnWidth, "Identity: ", () -> config.redactIdentity,
-                () -> config.redactIdentity = !config.redactIdentity, true, "Hide nick, UUID and session names");
-            addToggle(rightX, startY + ROW_STEP * 2, columnWidth, "IPs/ports: ", () -> config.redactNetwork,
-                () -> config.redactNetwork = !config.redactNetwork, true,
-                "Hide URLs, APIs, IPs and local ports");
-            addToggle(rightX, startY + ROW_STEP * 3, columnWidth, "Hardware: ", () -> config.hideHardware,
-                () -> config.hideHardware = !config.hideHardware, true,
-                "Hide audio devices, GPU names, drivers and OpenGL info");
-            addToggle(rightX, startY + ROW_STEP * 4, columnWidth, "Stats: ", () -> config.stats,
-                () -> config.stats = !config.stats, true, "Count redacted lines per category");
+        if (config == null) {
+            note = Lang.t("error.config");
+        } else {
+            addToggle(leftX, startY, columnWidth, Lang.t("toggle.enabled"), () -> config.enabled,
+                () -> config.enabled = !config.enabled, false, null);
+            addToggle(leftX, startY + ROW_STEP, columnWidth, Lang.t("toggle.caseInsensitive"),
+                () -> config.caseInsensitive,
+                () -> config.caseInsensitive = !config.caseInsensitive, false, null);
+            addToggle(leftX, startY + ROW_STEP * 2, columnWidth, Lang.t("toggle.liveFilter"), () -> config.liveFilter,
+                () -> config.liveFilter = !config.liveFilter, true, Lang.t("tip.liveFilter"));
+            addToggle(leftX, startY + ROW_STEP * 3, columnWidth, Lang.t("toggle.hideSelf"), () -> config.hideSelf,
+                () -> config.hideSelf = !config.hideSelf, true, Lang.t("tip.hideSelf"));
+            addToggle(leftX, startY + ROW_STEP * 4, columnWidth, Lang.t("toggle.crashReports"),
+                () -> config.scrubCrashReports,
+                () -> config.scrubCrashReports = !config.scrubCrashReports, true, Lang.t("tip.crashReports"));
+
+            addToggle(rightX, startY, columnWidth, Lang.t("toggle.userPaths"), () -> config.redactUserPaths,
+                () -> config.redactUserPaths = !config.redactUserPaths, true, Lang.t("tip.userPaths"));
+            addToggle(rightX, startY + ROW_STEP, columnWidth, Lang.t("toggle.identity"), () -> config.redactIdentity,
+                () -> config.redactIdentity = !config.redactIdentity, true, Lang.t("tip.identity"));
+            addToggle(rightX, startY + ROW_STEP * 2, columnWidth, Lang.t("toggle.network"),
+                () -> config.redactNetwork,
+                () -> config.redactNetwork = !config.redactNetwork, true, Lang.t("tip.network"));
+            addToggle(rightX, startY + ROW_STEP * 3, columnWidth, Lang.t("toggle.hardware"),
+                () -> config.hideHardware,
+                () -> config.hideHardware = !config.hideHardware, true, Lang.t("tip.hardware"));
+            addToggle(rightX, startY + ROW_STEP * 4, columnWidth, Lang.t("toggle.stats"), () -> config.stats,
+                () -> config.stats = !config.stats, true, Lang.t("tip.stats"));
 
             int profileY = panelY + 156;
             int profileGap = 4;
             int profileWidth = (innerW - profileGap * 3) / 4;
-            addProfileButton(innerX, profileY, profileWidth, "Default", ScrubConfig.PROFILE_DEFAULT,
-                "Reset toggles to default");
-            addProfileButton(innerX + (profileWidth + profileGap), profileY, profileWidth, "Daily",
-                ScrubConfig.PROFILE_DAILY, "Paths and identity/UUID only; keeps common data");
-            addProfileButton(innerX + (profileWidth + profileGap) * 2, profileY, profileWidth, "Privacy",
-                ScrubConfig.PROFILE_PRIVACY, "All redactions + crash report scrubbing");
-            addProfileButton(innerX + (profileWidth + profileGap) * 3, profileY, profileWidth, "Ghost",
-                ScrubConfig.PROFILE_GHOST, "For cheat clients: hides LogScrubber traces so logs look normal to staff");
+            addProfileButton(innerX, profileY, profileWidth, Lang.t("profile.default"),
+                ScrubConfig.PROFILE_DEFAULT, Lang.t("tip.profile.default"));
+            addProfileButton(innerX + (profileWidth + profileGap), profileY, profileWidth,
+                Lang.t("profile.daily"), ScrubConfig.PROFILE_DAILY, Lang.t("tip.profile.daily"));
+            addProfileButton(innerX + (profileWidth + profileGap) * 2, profileY, profileWidth,
+                Lang.t("profile.privacy"), ScrubConfig.PROFILE_PRIVACY, Lang.t("tip.profile.privacy"));
+            addProfileButton(innerX + (profileWidth + profileGap) * 3, profileY, profileWidth,
+                Lang.t("profile.ghost"), ScrubConfig.PROFILE_GHOST, Lang.t("tip.profile.ghost"));
 
             int actionY = panelY + 181;
             int actionGap = 4;
             int actionWidth = (innerW - actionGap * 3) / 4;
             addRenderableWidget(LogScrubberUi.button(innerX, actionY, actionWidth, 20,
-                LogScrubberUi.colored("Preview", LogScrubberUi.TEXT), this::openPreview,
+                LogScrubberUi.colored(Lang.t("button.preview"), LogScrubberUi.TEXT), this::openPreview,
                 LogScrubberButton.Variant.NORMAL)
-                .withTooltip("See which lines would be dropped or redacted"));
+                .withTooltip(Lang.t("tip.preview")));
             addRenderableWidget(LogScrubberUi.button(innerX + (actionWidth + actionGap), actionY, actionWidth, 20,
-                LogScrubberUi.colored("Export", LogScrubberUi.TEXT), this::exportCleanLog,
+                LogScrubberUi.colored(Lang.t("button.export"), LogScrubberUi.TEXT), this::exportCleanLog,
                 LogScrubberButton.Variant.NORMAL)
-                .withTooltip("Write a fully filtered copy to logs/latest-clean.log"));
+                .withTooltip(Lang.t("tip.export")));
             int hiddenCount = config.hiddenMods == null ? 0 : config.hiddenMods.size();
             addRenderableWidget(LogScrubberUi.button(innerX + (actionWidth + actionGap) * 2, actionY,
-                actionWidth, 20, LogScrubberUi.colored("Mods (" + hiddenCount + ")", LogScrubberUi.TEXT),
+                actionWidth, 20, LogScrubberUi.colored(Lang.t("button.mods", hiddenCount), LogScrubberUi.TEXT),
                 this::openMods, LogScrubberButton.Variant.NORMAL)
-                .withTooltip("Choose mods to hide from logs"));
+                .withTooltip(Lang.t("tip.mods")));
             addRenderableWidget(LogScrubberUi.button(innerX + (actionWidth + actionGap) * 3, actionY, actionWidth, 20,
-                LogScrubberUi.colored("Done", LogScrubberUi.TEXT), this::onClose,
+                LogScrubberUi.colored(Lang.t("button.done"), LogScrubberUi.TEXT), this::onClose,
                 LogScrubberButton.Variant.PRIMARY));
         }
 
         if (config == null) {
             addRenderableWidget(LogScrubberUi.button((width - 160) / 2, panelY + panelH - 34, 160, 20,
-                LogScrubberUi.colored("Done", LogScrubberUi.TEXT), this::onClose,
+                LogScrubberUi.colored(Lang.t("button.done"), LogScrubberUi.TEXT), this::onClose,
                 LogScrubberButton.Variant.PRIMARY));
         }
+    }
+
+    private void cycleLanguage() {
+        String next = Lang.next();
+        if (config != null) {
+            config.language = next;
+            save();
+        }
+        rebuildWidgets();
     }
 
     private void addProfileButton(int x, int y, int width, String label, String profile, String tooltip) {
@@ -147,7 +161,7 @@ public final class LogScrubberConfigScreen extends Screen {
                     if (config.hideSelf && !wasHideSelf && minecraft != null) {
                         minecraft.setScreen(new LogScrubberInfoScreen(this));
                     } else {
-                        status = "Config saved";
+                        status = Lang.t("status.saved");
                         rebuildWidgets();
                     }
                 }
@@ -164,7 +178,7 @@ public final class LogScrubberConfigScreen extends Screen {
     private void applyProfile(String profile) {
         config.useProfile(profile);
         if (save()) {
-            status = "Profile applied: " + config.profile + " (restart to apply)";
+            status = Lang.t("status.profile", config.profile);
             error = null;
             rebuildWidgets();
             if (config.hideSelf && minecraft != null) {
@@ -189,19 +203,20 @@ public final class LogScrubberConfigScreen extends Screen {
         if (config == null) {
             return;
         }
+        if (!config.enabled) {
+            status = null;
+            error = Lang.t("error.exportDisabled");
+            return;
+        }
         try {
-            Scrubber scrubber = LogScrubberMod.activeScrubber();
-            if (scrubber == null) {
-                scrubber = Scrubber.compile(config, null);
-            }
+            Scrubber scrubber = Scrubber.compile(config, null);
             Path gameDir = FabricLoader.getInstance().getGameDir();
             LogCleaner.ExportResult result = LogCleaner.exportCleanLog(gameDir, scrubber);
             error = null;
-            status = "Exported latest-clean.log (removed " + result.removedLines()
-                + ", redacted " + result.redactedLines() + ")";
+            status = Lang.t("status.exported", result.removedLines(), result.redactedLines());
         } catch (IOException e) {
             status = null;
-            error = "Export failed: " + e.getMessage();
+            error = Lang.t("error.export", e.getMessage());
         }
     }
 
@@ -211,7 +226,7 @@ public final class LogScrubberConfigScreen extends Screen {
             error = null;
             return true;
         } catch (IOException e) {
-            error = "Could not save config: " + e.getMessage();
+            error = Lang.t("error.save", e.getMessage());
             return false;
         }
     }
@@ -227,23 +242,23 @@ public final class LogScrubberConfigScreen extends Screen {
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.drawCenteredString(font, LogScrubberUi.bold("LogScrubber Settings", LogScrubberUi.TEXT),
+        guiGraphics.drawCenteredString(font, LogScrubberUi.bold(Lang.t("config.title"), LogScrubberUi.TEXT),
             width / 2, panelY + 7, 0xFFFFFF);
         if (config == null) {
-            LogScrubberUi.centered(guiGraphics, font, note == null ? "Config error" : note, width / 2,
+            LogScrubberUi.centered(guiGraphics, font, note == null ? Lang.t("error.configShort") : note, width / 2,
                 panelY + 64, LogScrubberUi.BAD, innerW);
             return;
         }
         String notice;
         int noticeColor;
         if (ScrubConfig.PROFILE_GHOST.equals(config.profile)) {
-            notice = "Ghost (cheat clients): logs look normal for staff";
+            notice = Lang.t("notice.ghost");
             noticeColor = LogScrubberUi.ACCENT;
         } else if (config.hideSelf) {
-            notice = "Changes apply after restarting Minecraft";
+            notice = Lang.t("notice.restart");
             noticeColor = LogScrubberUi.MUTED;
         } else {
-            notice = "Hide self is OFF: turn it ON to hide LogScrubber";
+            notice = Lang.t("notice.hideSelfOff");
             noticeColor = LogScrubberUi.WARN;
         }
         LogScrubberUi.centered(guiGraphics, font, notice, width / 2, panelY + 19, noticeColor, innerW);
@@ -252,10 +267,10 @@ public final class LogScrubberConfigScreen extends Screen {
         int columnWidth = (innerW - columnGap) / 2;
         int leftX = innerX;
         int rightX = innerX + columnWidth + columnGap;
-        LogScrubberUi.section(guiGraphics, font, "GENERAL", leftX, panelY + 32, columnWidth);
-        LogScrubberUi.section(guiGraphics, font, "PRIVACY & REDACTION", rightX, panelY + 32, columnWidth);
+        LogScrubberUi.section(guiGraphics, font, Lang.t("section.general"), leftX, panelY + 32, columnWidth);
+        LogScrubberUi.section(guiGraphics, font, Lang.t("section.privacy"), rightX, panelY + 32, columnWidth);
 
-        String stats = config.stats ? statsLine(LogScrubberMod.stats()) : "Stats: OFF";
+        String stats = config.stats ? statsLine(LogScrubberMod.stats()) : Lang.t("stats.off");
         LogScrubberUi.centered(guiGraphics, font, stats, width / 2, panelY + 207, LogScrubberUi.MUTED, innerW);
         if (error != null) {
             LogScrubberUi.centered(guiGraphics, font, error, width / 2, panelY + 220, LogScrubberUi.BAD, innerW);
@@ -265,11 +280,12 @@ public final class LogScrubberConfigScreen extends Screen {
     }
 
     static String statsLine(ScrubStats stats) {
-        return "Stats  drop " + stats.get(ScrubStats.Category.DROPPED)
-            + "  path " + stats.get(ScrubStats.Category.PATHS)
-            + "  id " + stats.get(ScrubStats.Category.IDENTITY)
-            + "  net " + stats.get(ScrubStats.Category.NETWORK)
-            + "  hw " + stats.get(ScrubStats.Category.HARDWARE);
+        return Lang.t("stats.line",
+            stats.get(ScrubStats.Category.DROPPED),
+            stats.get(ScrubStats.Category.PATHS),
+            stats.get(ScrubStats.Category.IDENTITY),
+            stats.get(ScrubStats.Category.NETWORK),
+            stats.get(ScrubStats.Category.HARDWARE));
     }
 
     @Override
