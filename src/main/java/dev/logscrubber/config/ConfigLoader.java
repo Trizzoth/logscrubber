@@ -63,10 +63,6 @@ public final class ConfigLoader {
                     }
                 }
                 config = GSON.fromJson(root, ScrubConfig.class);
-                if (config == null) {
-                    warnings.add(CONFIG_PATH + " is empty; doing nothing this session");
-                    return LoadResult.inactive(null, warnings);
-                }
             }
         } catch (JsonParseException e) {
             warnings.add(CONFIG_PATH + " is not valid JSON; doing nothing this session");

@@ -26,6 +26,7 @@ public abstract class ModMenuMixin {
             count.setInt(null, -1);
         } catch (Throwable ignored) {
             // Mod Menu is optional; a different version just keeps its normal list.
+            // shortcut: reaches into Mod Menu's internal maps; revisit if Mod Menu adds a hide API.
         }
     }
 

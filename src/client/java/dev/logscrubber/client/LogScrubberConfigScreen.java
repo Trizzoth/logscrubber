@@ -56,6 +56,8 @@ public final class LogScrubberConfigScreen extends Screen {
             toggle.run();
             if (save()) {
                 b.setMessage(label(label, getter.getAsBoolean()));
+            } else {
+                toggle.run();
             }
         }).bounds(x, y, BUTTON_WIDTH, BUTTON_HEIGHT).build();
         button.setMessage(label(label, getter.getAsBoolean()));
@@ -69,6 +71,7 @@ public final class LogScrubberConfigScreen extends Screen {
     private boolean save() {
         try {
             ConfigLoader.save(configDir, config);
+            error = null;
             return true;
         } catch (IOException e) {
             error = "Could not save config: " + e.getMessage();

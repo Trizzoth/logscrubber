@@ -19,7 +19,6 @@ class LogRecordScrubberTest {
         LogRecordScrubber.Result result = LogRecordScrubber.scrub(input, TestSupport.patterns("Meteor"));
 
         assertTrue(result.changed());
-        assertEquals(1, result.removedRecords());
         assertEquals(1, result.removedLines());
         assertEquals("[12:00:00] [main/INFO]: start\n[12:00:02] [main/WARN]: keep\n", result.text());
     }
@@ -36,7 +35,6 @@ class LogRecordScrubberTest {
 
         assertEquals("[12:00:01] [main/INFO]: keep\n", result.text());
         assertEquals(4, result.removedLines());
-        assertEquals(1, result.removedRecords());
     }
 
     @Test

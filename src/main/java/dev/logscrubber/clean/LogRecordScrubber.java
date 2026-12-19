@@ -7,22 +7,23 @@ import java.util.regex.Pattern;
 import dev.logscrubber.match.PatternSet;
 
 public final class LogRecordScrubber {
+    // shortcut: assumes the vanilla Log4j line header; upgrade if Minecraft changes its log pattern.
     private static final Pattern HEADER = Pattern.compile("^\\[\\d{2}:\\d{2}:\\d{2}\\] \\[[^\\]]+/[A-Z]+\\]: ");
 
     private LogRecordScrubber() {
     }
 
-    public record Result(String text, boolean changed, int removedLines, int removedRecords) {
+    public record Result(String text, boolean changed, int removedLines) {
     }
 
     public static Result scrub(String text, PatternSet patterns) {
         if (text == null || text.isEmpty() || patterns == null || patterns.isEmpty()) {
-            return new Result(text == null ? "" : text, false, 0, 0);
+            return new Result(text == null ? "" : text, false, 0);
         }
 
         List<String> lines = splitLinesWithEndings(text);
         if (lines.isEmpty()) {
-            return new Result(text, false, 0, 0);
+            return new Result(text, false, 0);
         }
 
         List<List<String>> records = new ArrayList<>();
@@ -46,7 +47,6 @@ public final class LogRecordScrubber {
         StringBuilder out = new StringBuilder(text.length());
         boolean changed = false;
         int removedLines = 0;
-        int removedRecords = 0;
 
         for (List<String> record : records) {
             boolean matched = false;
@@ -59,9 +59,6 @@ public final class LogRecordScrubber {
             if (matched) {
                 changed = true;
                 removedLines += record.size();
-                if (!record.isEmpty() && HEADER.matcher(stripEnding(record.get(0))).find()) {
-                    removedRecords++;
-                }
                 continue;
             }
             for (String raw : record) {
@@ -70,9 +67,9 @@ public final class LogRecordScrubber {
         }
 
         if (!changed) {
-            return new Result(text, false, 0, 0);
+            return new Result(text, false, 0);
         }
-        return new Result(out.toString(), true, removedLines, removedRecords);
+        return new Result(out.toString(), true, removedLines);
     }
 
     static List<String> splitLinesWithEndings(String text) {

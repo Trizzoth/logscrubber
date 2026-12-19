@@ -11,6 +11,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.zip.GZIPInputStream;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 import org.junit.jupiter.api.Test;
@@ -77,6 +79,24 @@ class LogCleanerTest {
         assertEquals(0, second.removedLines());
         assertEquals(1, second.errors());
         assertTrue(Files.exists(logs.resolve("old.log.gz")));
+    }
+
+    @Test
+    void cleanupOnShutdownRunsHookOnceAndScrubsLogs() throws Exception {
+        Path logs = Files.createDirectories(tmp.resolve("logs"));
+        Files.writeString(logs.resolve("latest.log"), DIRTY);
+        AtomicBoolean closed = new AtomicBoolean(false);
+
+        LogCleaner.cleanupOnShutdown(tmp, PATTERNS, () -> closed.set(true));
+
+        assertTrue(closed.get());
+        assertEquals(CLEAN, Files.readString(logs.resolve("latest.log")));
+
+        Files.writeString(logs.resolve("latest.log"), DIRTY);
+        LogCleaner.cleanupOnShutdown(tmp, PATTERNS, () -> {
+            throw new AssertionError("second run must not call the hook");
+        });
+        assertEquals(DIRTY, Files.readString(logs.resolve("latest.log")));
     }
 
     private static byte[] gzip(String text) throws Exception {

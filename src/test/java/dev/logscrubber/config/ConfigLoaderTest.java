@@ -132,6 +132,18 @@ class ConfigLoaderTest {
     }
 
     @Test
+    void acceptsUtf8Bom() throws Exception {
+        Path dir = tmp.resolve("config");
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve(ConfigLoader.FILE_NAME),
+            "\ufeff{\"literal\":[\"Meteor\"],\"hideSelf\":false}");
+
+        ConfigLoader.LoadResult result = ConfigLoader.load(dir);
+
+        assertTrue(result.active(), () -> "warnings=" + result.warnings());
+    }
+
+    @Test
     void saveRoundTrips() throws Exception {
         Path dir = tmp.resolve("config");
         ScrubConfig config = ScrubConfig.defaults();

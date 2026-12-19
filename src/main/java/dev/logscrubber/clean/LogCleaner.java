@@ -3,9 +3,6 @@ package dev.logscrubber.clean;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharsetDecoder;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
@@ -110,7 +107,7 @@ public final class LogCleaner {
             if (bytes.length == 0) {
                 return;
             }
-            String text = decodeUtf8(bytes);
+            String text = new String(bytes, StandardCharsets.UTF_8);
             LogRecordScrubber.Result result = LogRecordScrubber.scrub(text, patterns);
             if (!result.changed()) {
                 return;
@@ -140,7 +137,7 @@ public final class LogCleaner {
                 return;
             }
 
-            String text = decodeUtf8(raw);
+            String text = new String(raw, StandardCharsets.UTF_8);
             LogRecordScrubber.Result result = LogRecordScrubber.scrub(text, patterns);
             if (!result.changed()) {
                 return;
@@ -183,12 +180,6 @@ public final class LogCleaner {
         return name.startsWith("hs_err_pid") && (name.endsWith(".log") || name.endsWith(".log.gz"));
     }
 
-    private static String decodeUtf8(byte[] bytes) throws IOException {
-        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPLACE)
-            .onUnmappableCharacter(CodingErrorAction.REPLACE);
-        return decoder.decode(ByteBuffer.wrap(bytes)).toString();
-    }
 
     private static final class Accumulator {
         int changed;

@@ -25,7 +25,7 @@ LogScrubber is a normal Fabric mod, not a Meteor addon. It can be used with or w
 
 ### In-game settings (optional)
 
-With Mod Menu installed, open the mods list, select LogScrubber and open its settings to toggle `Mod enabled`, `Case insensitive` and `Hide LogScrubber`. Toggles save to `config/logscrubber.json` immediately and apply after restarting the game. Lists stay editable only in the JSON file. If the JSON is malformed, the screen shows an error instead of overwriting it.
+Because `hideSelf` is `true` by default, LogScrubber does not appear in Mod Menu by default. To use its settings screen, first set `"hideSelf": false` in `config/logscrubber.json` and restart once. After that, open the mods list, select LogScrubber and open its settings to toggle `Mod enabled`, `Case insensitive` and `Hide LogScrubber`. Toggles save to `config/logscrubber.json` immediately and apply after restarting the game. If you turn `Hide LogScrubber` on, the entry disappears from Mod Menu again on the next restart; the JSON file always works. Lists stay editable only in the JSON file. If the JSON is malformed, the screen shows an error instead of overwriting it.
 
 LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteorist, TrouserStreak/Baritone), Wurst, Asteroid, Box Client, FireClient, NiceWurst and Optix Client, and with Mod Menu installed and absent.
 
