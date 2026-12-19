@@ -30,7 +30,7 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 ## Install
 
 1. Use Fabric Loader `0.19.3` or newer on Minecraft `1.21.11` with Java 21.
-2. Drop `logscrubber-1.0.2.jar` into the instance's `mods` folder.
+2. Drop `logscrubber-1.0.3.jar` into the instance's `mods` folder.
 3. Launch the game once. LogScrubber creates `config/logscrubber.json` with defaults.
 4. Edit the config and restart the game, or use the Mod Menu settings screen.
 
@@ -100,6 +100,7 @@ LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteori
     "ThunderHack",
     "thunder.hack",
     "asteroid",
+    "autism",
     "boxclient",
     "Box Client",
     "fireclient",
@@ -205,7 +206,7 @@ Requirements: JDK 21 and network access for the Gradle wrapper and Fabric Loom d
 ./gradlew test build
 ```
 
-The mod jar is written to `build/libs/logscrubber-1.0.2.jar`. Tests use JUnit 5 (43 tests) and cover config parsing, profiles, whitelist, hidden mods, literal/regex matching, self-hiding, path/identity/network/hardware redaction, record grouping, live rewrite policy formatting, filtering, export and file/gzip/crash-report cleanup (including idempotency and excluded files).
+The mod jar is written to `build/libs/logscrubber-1.0.3.jar`. Tests use JUnit 5 (41 tests) and cover config parsing, profiles, whitelist, hidden mods, literal/regex matching, self-hiding, path/identity/network/hardware redaction, record grouping, live rewrite policy formatting, filtering, export and file/gzip/crash-report cleanup (including idempotency and excluded files).
 
 Build stack: Fabric Loom `1.17.21` (remap) + Gradle `9.9.4`, Minecraft `1.21.11`, official Mojang mappings, Fabric Loader `0.20.1`.
 

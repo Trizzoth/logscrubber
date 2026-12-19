@@ -35,7 +35,7 @@ public final class ScrubConfig {
         "liquidbounce", "LiquidBounce", "net.ccbluex.liquidbounce",
         "bleachhack", "BleachHack", "org.bleachhack",
         "thunderhack", "ThunderHack", "thunder.hack",
-        "asteroid",
+        "asteroid", "autism",
         "boxclient", "Box Client",
         "fireclient", "FireClient",
         "optixclient", "Optix Client", "[Optix]"));

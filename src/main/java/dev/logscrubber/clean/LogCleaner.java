@@ -20,8 +20,6 @@ import java.util.zip.GZIPOutputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import dev.logscrubber.match.PatternSet;
-
 public final class LogCleaner {
     private static final Logger LOGGER = LoggerFactory.getLogger("LogScrubber");
     private static final AtomicBoolean CLEANED = new AtomicBoolean(false);
@@ -32,11 +30,7 @@ public final class LogCleaner {
     public record Summary(int filesChanged, int filesScanned, int removedLines, int errors) {
     }
 
-    public record ExportResult(Path file, boolean changed, int removedLines, int redactedLines) {
-    }
-
-    public static void cleanupOnShutdown(Path gameDir, PatternSet patterns, Runnable beforeRewrite) {
-        cleanupOnShutdown(gameDir, Scrubber.dropOnly(patterns), null, false, beforeRewrite);
+    public record ExportResult(Path file, int removedLines, int redactedLines) {
     }
 
     public static void cleanupOnShutdown(Path gameDir, Scrubber scrubber, ScrubStats stats,
@@ -66,10 +60,6 @@ public final class LogCleaner {
         } catch (Throwable t) {
             LOGGER.warn("LogScrubber cleanup failed: {}", t.toString());
         }
-    }
-
-    public static Summary scrubLogsDirectory(Path logsDir, PatternSet patterns) {
-        return scrubLogsDirectory(logsDir, Scrubber.dropOnly(patterns), null);
     }
 
     public static Summary scrubLogsDirectory(Path logsDir, Scrubber scrubber, ScrubStats stats) {
@@ -165,7 +155,7 @@ public final class LogCleaner {
         Scrubber.Result result = scrubber.scrub(text, null);
         Path output = logs.resolve("latest-clean.log");
         writeAtomically(output, result.text().getBytes(StandardCharsets.UTF_8));
-        return new ExportResult(output, result.changed(), result.removedLines(), result.redactedLines());
+        return new ExportResult(output, result.removedLines(), result.redactedLines());
     }
 
     private static void scrubPlainFile(Path file, Scrubber scrubber, ScrubStats stats, Accumulator accumulator) {

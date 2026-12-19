@@ -26,7 +26,7 @@ class FileAppenderFilterTest {
 
     private static FileAppenderFilter filter(String... patterns) {
         LoggerContext context = new LoggerContext("test");
-        return new FileAppenderFilter(TestSupport.patterns(patterns), context.getConfiguration());
+        return new FileAppenderFilter(TestSupport.scrubber(patterns), null, context.getConfiguration());
     }
 
     @Test

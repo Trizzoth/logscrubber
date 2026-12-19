@@ -36,12 +36,13 @@ class ConfigLoaderTest {
         assertEquals(ScrubConfig.PROFILE_CUSTOM, config.profile);
         assertTrue(config.whitelist.size() == 1);
         assertTrue(config.hiddenMods.isEmpty());
-        PatternSet patterns = result.patterns();
+        PatternSet patterns = result.scrubber().patterns();
         assertTrue(patterns.matches("\t- meteor-client 1.21.11-82"));
         assertTrue(patterns.matches("[Meteor+] Loaded items"));
         assertTrue(patterns.matches("[Wurst] enabled"));
         assertFalse(patterns.matches("[LogScrubber] shown by default"));
         assertTrue(patterns.matches("Initializing Asteroid"));
+        assertTrue(patterns.matches("[AUTISM Client] enabled"));
         assertTrue(patterns.matches("Box Client inicializado."));
         assertTrue(patterns.matches("from mod fireclient"));
         assertTrue(patterns.matches("[Optix] Vulkan initialized"));
@@ -59,7 +60,7 @@ class ConfigLoaderTest {
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 
         assertFalse(result.active());
-        assertTrue(result.patterns().isEmpty());
+        assertTrue(result.scrubber().patterns().isEmpty());
         assertFalse(result.warnings().isEmpty());
         assertEquals("{ broken", Files.readString(file));
     }
@@ -93,7 +94,7 @@ class ConfigLoaderTest {
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 
         assertTrue(result.active());
-        PatternSet patterns = result.patterns();
+        PatternSet patterns = result.scrubber().patterns();
         assertTrue(patterns.matches("Meteor"));
         assertFalse(patterns.matches("meteor"));
         assertTrue(patterns.matches("a.b"));
@@ -113,14 +114,14 @@ class ConfigLoaderTest {
 
         ConfigLoader.LoadResult defaults = ConfigLoader.load(dir);
         assertTrue(defaults.active());
-        assertFalse(defaults.patterns().matches("\t- logscrubber 1.0.0"));
-        assertFalse(defaults.patterns().matches("[LogScrubber] cleanup"));
+        assertFalse(defaults.scrubber().patterns().matches("\t- logscrubber 1.0.0"));
+        assertFalse(defaults.scrubber().patterns().matches("[LogScrubber] cleanup"));
 
         Files.writeString(file, "{\"caseInsensitive\":false,\"hideSelf\":true,\"literal\":[\"Meteor\"]}");
         ConfigLoader.LoadResult hidden = ConfigLoader.load(dir);
         assertTrue(hidden.active());
-        assertTrue(hidden.patterns().matches("\t- logscrubber 1.0.0"));
-        assertTrue(hidden.patterns().matches("[LogScrubber] cleanup"));
+        assertTrue(hidden.scrubber().patterns().matches("\t- logscrubber 1.0.0"));
+        assertTrue(hidden.scrubber().patterns().matches("[LogScrubber] cleanup"));
     }
 
     @Test
@@ -133,7 +134,7 @@ class ConfigLoaderTest {
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 
         assertTrue(result.active());
-        assertTrue(result.patterns().matches("Meteor"));
+        assertTrue(result.scrubber().patterns().matches("Meteor"));
         assertTrue(result.warnings().stream().anyMatch(w -> w.contains("unknown config field 'regexp'")));
     }
 
@@ -235,7 +236,7 @@ class ConfigLoaderTest {
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 
         assertTrue(result.active());
-        assertTrue(result.patterns().isEmpty());
+        assertTrue(result.scrubber().patterns().isEmpty());
         assertTrue(result.scrubber().hasRedaction());
     }
 
@@ -284,9 +285,9 @@ class ConfigLoaderTest {
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 
         assertTrue(result.active());
-        assertFalse(result.patterns().matches("logscrubber"));
-        assertTrue(result.patterns().matches("Meteor"));
-        assertFalse(result.patterns().matches("meteor"));
+        assertFalse(result.scrubber().patterns().matches("logscrubber"));
+        assertTrue(result.scrubber().patterns().matches("Meteor"));
+        assertFalse(result.scrubber().patterns().matches("meteor"));
         assertTrue(result.config().redactUserPaths);
     }
 
@@ -299,6 +300,6 @@ class ConfigLoaderTest {
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 
         assertFalse(result.active());
-        assertTrue(result.patterns().isEmpty());
+        assertTrue(result.scrubber().patterns().isEmpty());
     }
 }

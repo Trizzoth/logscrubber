@@ -259,4 +259,23 @@ class ScrubberTest {
         assertEquals(4, preview.size());
         assertTrue(preview.stream().anyMatch(line -> line.dropped() && line.original().contains("OpSec")));
     }
+
+    @Test
+    void preambleLinesAreIndependentAndCrlfSurvives() {
+        ScrubConfig config = base();
+        config.literal = List.of("meteor-client");
+        Scrubber scrubber = compile(config);
+        String input = "\t- meteor-client 1.21.11-82\r\n"
+            + "\t|-- safe-dep 1.0\r\n"
+            + "\t- other 1.0\r\n";
+
+        Scrubber.Result result = scrubber.scrub(input, null);
+
+        assertEquals("\t|-- safe-dep 1.0\r\n\t- other 1.0\r\n", result.text());
+        assertEquals(1, result.removedLines());
+
+        Scrubber.Result untouched = scrubber.scrub("[main/INFO]: Hello\n", null);
+        assertFalse(untouched.changed());
+        assertEquals("[main/INFO]: Hello\n", untouched.text());
+    }
 }

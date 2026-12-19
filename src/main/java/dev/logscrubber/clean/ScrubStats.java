@@ -6,21 +6,11 @@ import java.util.concurrent.atomic.LongAdder;
 
 public final class ScrubStats {
     public enum Category {
-        DROPPED("dropped"),
-        PATHS("paths"),
-        IDENTITY("identity"),
-        NETWORK("network"),
-        HARDWARE("hardware");
-
-        private final String key;
-
-        Category(String key) {
-            this.key = key;
-        }
-
-        public String key() {
-            return key;
-        }
+        DROPPED,
+        PATHS,
+        IDENTITY,
+        NETWORK,
+        HARDWARE
     }
 
     private final Map<Category, LongAdder> counters = new EnumMap<>(Category.class);

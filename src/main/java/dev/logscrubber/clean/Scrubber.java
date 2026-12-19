@@ -93,10 +93,6 @@ public final class Scrubber {
         return new Scrubber(PatternSet.empty(), PatternSet.empty(), List.of(), false, false, false, false, false);
     }
 
-    public static Scrubber dropOnly(PatternSet patterns) {
-        return new Scrubber(patterns, PatternSet.empty(), List.of(), false, false, false, false, false);
-    }
-
     public static Scrubber compile(ScrubConfig config, Consumer<String> warnings) {
         if (config == null) {
             return empty();
@@ -160,16 +156,12 @@ public final class Scrubber {
         return dropPatterns;
     }
 
-    public boolean hasDropPatterns() {
-        return !dropPatterns.isEmpty();
-    }
-
     public boolean hasRedaction() {
         return redactUserPaths || redactIdentity || redactNetwork || hideHardware;
     }
 
     public boolean isEmpty() {
-        return !hasDropPatterns() && !hasRedaction() && hiddenModPatterns.isEmpty();
+        return dropPatterns.isEmpty() && !hasRedaction() && hiddenModPatterns.isEmpty();
     }
 
     public record Result(String text, boolean changed, int removedLines, int redactedLines) {
@@ -223,37 +215,14 @@ public final class Scrubber {
             return new Result(text, false, 0, 0);
         }
 
-        List<List<String>> records = new ArrayList<>();
-        List<String> current = null;
-        boolean seenHeader = false;
-        for (String raw : lines) {
-            String content = stripEnding(raw);
-            if (HEADER.matcher(content).find()) {
-                current = new ArrayList<>();
-                current.add(raw);
-                records.add(current);
-                seenHeader = true;
-            } else if (!seenHeader) {
-                records.add(List.of(raw));
-            } else {
-                current.add(raw);
-            }
-        }
-
+        List<List<String>> records = groupRecords(lines);
         StringBuilder out = new StringBuilder(text.length());
         boolean changed = false;
         int removedLines = 0;
         int redactedLines = 0;
 
         for (List<String> record : records) {
-            boolean dropped = false;
-            for (String raw : record) {
-                if (shouldDropLine(stripEnding(raw))) {
-                    dropped = true;
-                    break;
-                }
-            }
-            if (dropped) {
+            if (isRecordDropped(record)) {
                 changed = true;
                 removedLines += record.size();
                 if (stats != null) {
@@ -321,35 +290,12 @@ public final class Scrubber {
         if (text == null || text.isEmpty() || isEmpty() || maxEntries <= 0) {
             return result;
         }
-        List<String> lines = splitLinesWithEndings(text);
-        List<List<String>> records = new ArrayList<>();
-        List<String> current = null;
-        boolean seenHeader = false;
-        for (String raw : lines) {
-            String content = stripEnding(raw);
-            if (HEADER.matcher(content).find()) {
-                current = new ArrayList<>();
-                current.add(raw);
-                records.add(current);
-                seenHeader = true;
-            } else if (!seenHeader) {
-                records.add(List.of(raw));
-            } else {
-                current.add(raw);
-            }
-        }
+        List<List<String>> records = groupRecords(splitLinesWithEndings(text));
         for (List<String> record : records) {
             if (result.size() >= maxEntries) {
                 break;
             }
-            boolean dropped = false;
-            for (String raw : record) {
-                if (shouldDropLine(stripEnding(raw))) {
-                    dropped = true;
-                    break;
-                }
-            }
-            if (dropped) {
+            if (isRecordDropped(record)) {
                 for (String raw : record) {
                     if (result.size() >= maxEntries) {
                         break;
@@ -493,6 +439,34 @@ public final class Scrubber {
         s = GPU_INIT.matcher(s).replaceAll("$1<gpu>");
         s = WITH_OPENGL.matcher(s).replaceAll("$1<opengl>");
         return s;
+    }
+
+    private static List<List<String>> groupRecords(List<String> lines) {
+        List<List<String>> records = new ArrayList<>();
+        List<String> current = null;
+        boolean seenHeader = false;
+        for (String raw : lines) {
+            if (HEADER.matcher(stripEnding(raw)).find()) {
+                current = new ArrayList<>();
+                current.add(raw);
+                records.add(current);
+                seenHeader = true;
+            } else if (!seenHeader) {
+                records.add(List.of(raw));
+            } else {
+                current.add(raw);
+            }
+        }
+        return records;
+    }
+
+    private boolean isRecordDropped(List<String> record) {
+        for (String raw : record) {
+            if (shouldDropLine(stripEnding(raw))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static List<String> splitLinesWithEndings(String text) {

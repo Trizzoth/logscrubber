@@ -20,10 +20,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.logscrubber.TestSupport;
 import dev.logscrubber.config.ScrubConfig;
-import dev.logscrubber.match.PatternSet;
 
 class LogCleanerTest {
-    private static final PatternSet PATTERNS = TestSupport.patterns("Meteor", "Wurst");
+    private static final Scrubber SCRUBBER = TestSupport.scrubber("Meteor", "Wurst");
     private static final String DIRTY = "[12:00:00] [main/INFO]: [Meteor] boom\n[12:00:01] [main/INFO]: keep\n";
     private static final String CLEAN = "[12:00:01] [main/INFO]: keep\n";
 
@@ -42,7 +41,7 @@ class LogCleanerTest {
 
     @Test
     void missingLogsDirectoryIsNoOp() {
-        assertEquals(new LogCleaner.Summary(0, 0, 0, 0), LogCleaner.scrubLogsDirectory(tmp.resolve("nope"), PATTERNS));
+        assertEquals(new LogCleaner.Summary(0, 0, 0, 0), LogCleaner.scrubLogsDirectory(tmp.resolve("nope"), SCRUBBER, null));
     }
 
     @Test
@@ -64,7 +63,7 @@ class LogCleanerTest {
         Files.write(logs.resolve("debug.log.gz"), debugGzip);
         Files.createDirectory(logs.resolve("nested.log"));
 
-        LogCleaner.Summary summary = LogCleaner.scrubLogsDirectory(logs, PATTERNS);
+        LogCleaner.Summary summary = LogCleaner.scrubLogsDirectory(logs, SCRUBBER, null);
 
         assertEquals(3, summary.filesChanged());
         assertEquals(8, summary.filesScanned());
@@ -85,7 +84,7 @@ class LogCleanerTest {
             assertFalse(names.anyMatch(p -> p.getFileName().toString().endsWith(".tmp")));
         }
 
-        LogCleaner.Summary second = LogCleaner.scrubLogsDirectory(logs, PATTERNS);
+        LogCleaner.Summary second = LogCleaner.scrubLogsDirectory(logs, SCRUBBER, null);
         assertEquals(0, second.filesChanged());
         assertEquals(0, second.removedLines());
         assertEquals(1, second.errors());
@@ -98,13 +97,13 @@ class LogCleanerTest {
         Files.writeString(logs.resolve("latest.log"), DIRTY);
         AtomicBoolean closed = new AtomicBoolean(false);
 
-        LogCleaner.cleanupOnShutdown(tmp, PATTERNS, () -> closed.set(true));
+        LogCleaner.cleanupOnShutdown(tmp, SCRUBBER, null, false, () -> closed.set(true));
 
         assertTrue(closed.get());
         assertEquals(CLEAN, Files.readString(logs.resolve("latest.log")));
 
         Files.writeString(logs.resolve("latest.log"), DIRTY);
-        LogCleaner.cleanupOnShutdown(tmp, PATTERNS, () -> {
+        LogCleaner.cleanupOnShutdown(tmp, SCRUBBER, null, false, () -> {
             throw new AssertionError("second run must not call the hook");
         });
         assertEquals(DIRTY, Files.readString(logs.resolve("latest.log")));

@@ -70,10 +70,6 @@ public final class LogScrubberMod implements PreLaunchEntrypoint {
         return activeScrubber;
     }
 
-    public static ScrubConfig activeConfig() {
-        return activeConfig;
-    }
-
     public static ScrubStats stats() {
         return STATS;
     }

@@ -15,7 +15,6 @@ final class LogScrubberUi {
     static final int WARN = 0xFFFFC857;
     static final int BAD = 0xFFFF6B6B;
     static final int ROW_ALT = 0x10FFFFFF;
-    static final int ROW_HIDDEN = 0x22FF6B6B;
 
     private LogScrubberUi() {
     }

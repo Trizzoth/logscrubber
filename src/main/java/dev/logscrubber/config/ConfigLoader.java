@@ -15,7 +15,6 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 import dev.logscrubber.clean.Scrubber;
-import dev.logscrubber.match.PatternSet;
 
 public final class ConfigLoader {
     public static final String FILE_NAME = "logscrubber.json";
@@ -29,10 +28,9 @@ public final class ConfigLoader {
     private ConfigLoader() {
     }
 
-    public record LoadResult(ScrubConfig config, PatternSet patterns, Scrubber scrubber, boolean active,
-                             List<String> warnings) {
+    public record LoadResult(ScrubConfig config, Scrubber scrubber, boolean active, List<String> warnings) {
         public static LoadResult inactive(ScrubConfig config, List<String> warnings) {
-            return new LoadResult(config, PatternSet.empty(), Scrubber.empty(), false, List.copyOf(warnings));
+            return new LoadResult(config, Scrubber.empty(), false, List.copyOf(warnings));
         }
     }
 
@@ -80,13 +78,13 @@ public final class ConfigLoader {
         config.applyProfile(warnings::add);
         Scrubber scrubber = Scrubber.compile(config, warnings::add);
         if (!config.enabled) {
-            return new LoadResult(config, scrubber.patterns(), scrubber, false, List.copyOf(warnings));
+            return new LoadResult(config, scrubber, false, List.copyOf(warnings));
         }
         if (scrubber.isEmpty()) {
             warnings.add("no valid patterns configured; doing nothing this session");
-            return new LoadResult(config, scrubber.patterns(), scrubber, false, List.copyOf(warnings));
+            return new LoadResult(config, scrubber, false, List.copyOf(warnings));
         }
 
-        return new LoadResult(config, scrubber.patterns(), scrubber, true, List.copyOf(warnings));
+        return new LoadResult(config, scrubber, true, List.copyOf(warnings));
     }
 }

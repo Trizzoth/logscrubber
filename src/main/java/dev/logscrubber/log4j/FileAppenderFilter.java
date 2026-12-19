@@ -8,7 +8,6 @@ import org.apache.logging.log4j.core.layout.PatternLayout;
 
 import dev.logscrubber.clean.ScrubStats;
 import dev.logscrubber.clean.Scrubber;
-import dev.logscrubber.match.PatternSet;
 
 public final class FileAppenderFilter extends AbstractFilter {
     public static final String PATTERN = "[%d{HH:mm:ss}] [%t/%level]: %msg{nolookups}%n";
@@ -16,10 +15,6 @@ public final class FileAppenderFilter extends AbstractFilter {
     private final Scrubber scrubber;
     private final ScrubStats stats;
     private final PatternLayout layout;
-
-    public FileAppenderFilter(PatternSet patterns, Configuration configuration) {
-        this(Scrubber.dropOnly(patterns), null, configuration);
-    }
 
     public FileAppenderFilter(Scrubber scrubber, ScrubStats stats, Configuration configuration) {
         super(Result.NEUTRAL, Result.NEUTRAL);
