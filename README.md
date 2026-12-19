@@ -12,6 +12,7 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 [![Fabric Loader 0.19.3+](https://img.shields.io/badge/Fabric%20Loader-0.19.3%2B-blue.svg)](#install)
 [![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](#install)
 [![License MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20LogScrubber-ff5f5f5f?logo=ko-fi&logoColor=white)](https://ko-fi.com/trizzoth)
 
 > **Default behavior:** live filtering is ON and all four privacy redactions are OFF. `hideSelf` defaults to `false` (not hidden), so LogScrubber **appears in Mod Menu by default** when Mod Menu is installed. It only disappears from Mod Menu after you turn on **Hide self** (or apply the **Ghost** profile, which sets `hideSelf: true`) and restart once.
 
@@ -264,6 +265,10 @@ src/client/java/...            client entrypoint, Mod Menu settings/preview/info
 src/main/resources/            fabric.mod.json, mod icon shown in Mod Menu and assets/logscrubber/lang/*.json translations
 assets/                        logo.svg, logo.png, icon.svg, icon.png
 ```
+
+## Support
+
+If LogScrubber is useful to you, you can support development on Ko-fi: https://ko-fi.com/trizzoth
 
 ## License
 
