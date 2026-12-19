@@ -27,8 +27,14 @@ public final class ScrubbingRewritePolicy implements RewritePolicy {
 
     @Override
     public LogEvent rewrite(LogEvent event) {
-        if (event == null || scrubber == null || !scrubber.hasRedaction()) {
+        if (event == null || scrubber == null) {
             return event;
+        }
+        if (!scrubber.hasRedaction()) {
+            String raw = event.getMessage() == null ? "" : event.getMessage().getFormattedMessage();
+            if (!scrubber.mayRewriteEventMessage(raw)) {
+                return event;
+            }
         }
         try {
             CharSequence formatted = bodyLayout.toSerializable(event);

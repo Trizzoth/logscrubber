@@ -38,7 +38,11 @@ public final class FileAppenderFilter extends AbstractFilter {
                 return Result.NEUTRAL;
             }
             String text = formatted.toString();
-            if (scrubber.matchesHiddenMod(event.getLoggerName()) || scrubber.matchesDropRecord(text)) {
+            boolean loggerHidden = scrubber.matchesHiddenMod(event.getLoggerName());
+            if (!loggerHidden && scrubber.isModListBlock(text)) {
+                return Result.NEUTRAL;
+            }
+            if (loggerHidden || scrubber.matchesDropRecord(text)) {
                 if (stats != null) {
                     stats.add(ScrubStats.Category.DROPPED, scrubber.lineCount(text));
                 }

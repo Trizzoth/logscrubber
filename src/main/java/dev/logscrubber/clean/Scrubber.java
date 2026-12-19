@@ -53,6 +53,10 @@ public final class Scrubber {
         "(?i)\\[(?=[0-9a-f:]*::)[0-9a-f:]+\\](?::\\d{1,5})?|\\[(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\\](?::\\d{1,5})?");
     private static final Pattern MOD_LIST_LINE = Pattern.compile(
         "^\\s*[-|\\\\ ]*[\\w.+-]+\\s+\\d+(?:\\.\\d+)+(?:\\+\\S+)?\\s*$");
+    private static final Pattern MOD_LIST_HEAD = Pattern.compile("^Loading \\d+ mods:$");
+    private static final Pattern MOD_LIST_COUNT = Pattern.compile("(Loading )(\\d+)( mods:)");
+    private static final Pattern MOD_LIST_ENTRY = Pattern.compile("^([\\s|\\\\-]+)(\\S+)\\s+(\\S+)\\s*$");
+    private static final String RESOURCE_MANAGER = "Reloading ResourceManager:";
     private static final Pattern NETWORK_CONTEXT = Pattern.compile(
         "(?i)(?:host|ip|address|server|connect|socket|bound|listen|peer|client|remote|local|http|url|api|endpoint|voice|proxy)");
 
@@ -197,6 +201,9 @@ public final class Scrubber {
     }
 
     private boolean shouldDropLine(String line) {
+        if (isResourceManagerLine(line)) {
+            return false;
+        }
         if (hideSelf && SELF.matcher(line).find()) {
             return true;
         }
@@ -213,8 +220,56 @@ public final class Scrubber {
         if (text == null || text.isEmpty()) {
             return false;
         }
-        for (String raw : splitLinesWithEndings(text)) {
+        List<String> lines = splitLinesWithEndings(text);
+        if (isModListText(lines)) {
+            return false;
+        }
+        for (String raw : lines) {
             if (shouldDropLine(stripEnding(raw))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean isModListBlock(String text) {
+        return text != null && isModListText(splitLinesWithEndings(text));
+    }
+
+    public boolean mayRewriteEventMessage(String message) {
+        if (message == null) {
+            return false;
+        }
+        boolean rules = !hiddenModPatterns.isEmpty() || hideSelf || !dropPatterns.isEmpty() || hasRedaction();
+        if (!rules) {
+            return false;
+        }
+        if (message.contains(RESOURCE_MANAGER)) {
+            return true;
+        }
+        return message.startsWith("Loading ") && isModListText(splitLinesWithEndings(message));
+    }
+
+    private static boolean isResourceManagerLine(String line) {
+        return line != null && line.contains(RESOURCE_MANAGER);
+    }
+
+    private static String stripHeaderPrefix(String content) {
+        Matcher matcher = HEADER.matcher(content);
+        return matcher.find() ? content.substring(matcher.end()) : content;
+    }
+
+    private static boolean isModListText(List<String> lines) {
+        if (lines == null || lines.size() < 2) {
+            return false;
+        }
+        String first = stripHeaderPrefix(stripEnding(lines.get(0)));
+        if (!MOD_LIST_HEAD.matcher(first).matches()) {
+            return false;
+        }
+        for (int i = 1; i < lines.size(); i++) {
+            String content = stripEnding(lines.get(i));
+            if (!content.isEmpty() && MOD_LIST_ENTRY.matcher(content).matches()) {
                 return true;
             }
         }
@@ -248,6 +303,16 @@ public final class Scrubber {
         int redactedLines = 0;
 
         for (List<String> record : records) {
+            if (isModListText(record)) {
+                ModListResult listResult = scrubModList(record, stats);
+                if (listResult.changed) {
+                    changed = true;
+                    removedLines += listResult.removed;
+                    redactedLines += listResult.redacted;
+                }
+                out.append(listResult.text);
+                continue;
+            }
             if (isRecordDropped(record)) {
                 changed = true;
                 removedLines += record.size();
@@ -258,7 +323,9 @@ public final class Scrubber {
             }
             for (String raw : record) {
                 String content = stripEnding(raw);
-                String redacted = redactLine(content, stats);
+                String rewritten = rewriteResourceManagerLine(content);
+                String base = rewritten != null ? rewritten : content;
+                String redacted = redactLine(base, stats);
                 if (!redacted.equals(content)) {
                     changed = true;
                     redactedLines++;
@@ -276,11 +343,21 @@ public final class Scrubber {
     }
 
     public Result redactBody(String text, ScrubStats stats) {
-        if (text == null || text.isEmpty() || !hasRedaction()) {
+        if (text == null || text.isEmpty()) {
             return new Result(text == null ? "" : text, false, 0, 0);
         }
         List<String> lines = splitLinesWithEndings(text);
         if (lines.isEmpty()) {
+            return new Result(text, false, 0, 0);
+        }
+        if (isModListText(lines)) {
+            ModListResult listResult = scrubModList(lines, stats);
+            if (!listResult.changed) {
+                return new Result(text, false, 0, 0);
+            }
+            return new Result(listResult.text, true, listResult.removed, listResult.redacted);
+        }
+        if (!hasRedaction() && !text.contains(RESOURCE_MANAGER)) {
             return new Result(text, false, 0, 0);
         }
         StringBuilder out = new StringBuilder(text.length());
@@ -288,7 +365,9 @@ public final class Scrubber {
         int redactedLines = 0;
         for (String raw : lines) {
             String content = stripEnding(raw);
-            String redacted = redactLine(content, stats);
+            String rewritten = rewriteResourceManagerLine(content);
+            String base = rewritten != null ? rewritten : content;
+            String redacted = redactLine(base, stats);
             if (!redacted.equals(content)) {
                 changed = true;
                 redactedLines++;
@@ -303,6 +382,122 @@ public final class Scrubber {
         return new Result(out.toString(), true, 0, redactedLines);
     }
 
+    private record ModListResult(String text, boolean changed, int removed, int redacted) {
+    }
+
+    private boolean[] modListDrops(List<String> lines) {
+        boolean[] drop = new boolean[lines.size()];
+        List<int[]> stack = new ArrayList<>();
+        for (int i = 1; i < lines.size(); i++) {
+            String content = stripEnding(lines.get(i));
+            Matcher entry = MOD_LIST_ENTRY.matcher(content);
+            if (entry.matches()) {
+                int indent = entry.group(1).length();
+                while (!stack.isEmpty() && stack.get(stack.size() - 1)[0] >= indent) {
+                    stack.remove(stack.size() - 1);
+                }
+                boolean parentDropped = !stack.isEmpty() && stack.get(stack.size() - 1)[1] == 1;
+                boolean dropped = parentDropped || shouldDropLine(content);
+                drop[i] = dropped;
+                stack.add(new int[] {indent, dropped ? 1 : 0});
+            } else {
+                drop[i] = !stack.isEmpty() && stack.get(stack.size() - 1)[1] == 1;
+            }
+        }
+        return drop;
+    }
+
+    private ModListResult scrubModList(List<String> lines, ScrubStats stats) {
+        String firstRaw = lines.get(0);
+        String firstContent = stripEnding(firstRaw);
+        Matcher header = MOD_LIST_COUNT.matcher(firstContent);
+        if (!header.find()) {
+            return new ModListResult(String.join("", lines), false, 0, 0);
+        }
+        int total = Integer.parseInt(header.group(2));
+        boolean[] drop = modListDrops(lines);
+        int removedLines = 0;
+        int removedEntries = 0;
+        int redactedLines = 0;
+        java.util.Set<String> keptIds = new java.util.LinkedHashSet<>();
+        StringBuilder body = new StringBuilder();
+        for (int i = 1; i < lines.size(); i++) {
+            String raw = lines.get(i);
+            String content = stripEnding(raw);
+            Matcher entry = MOD_LIST_ENTRY.matcher(content);
+            if (drop[i]) {
+                removedLines++;
+                if (entry.matches()) {
+                    removedEntries++;
+                }
+                continue;
+            }
+            if (entry.matches()) {
+                keptIds.add(entry.group(2));
+            }
+            String redacted = redactLine(content, stats);
+            if (!redacted.equals(content)) {
+                redactedLines++;
+                body.append(redacted).append(raw.substring(content.length()));
+            } else {
+                body.append(raw);
+            }
+        }
+        boolean changed = removedEntries > 0 || removedLines > 0 || redactedLines > 0;
+        if (!changed) {
+            return new ModListResult(String.join("", lines), false, 0, 0);
+        }
+        int newTotal = keptIds.isEmpty() ? Math.max(0, total - removedEntries) : keptIds.size();
+        if (stats != null && removedLines > 0) {
+            stats.add(ScrubStats.Category.DROPPED, removedLines);
+        }
+        if (newTotal == 0 && total > 0) {
+            return new ModListResult("", true, removedLines, redactedLines);
+        }
+        String newHeader = firstContent.substring(0, header.start(2)) + newTotal
+            + firstContent.substring(header.end(2));
+        String headerEnding = firstRaw.substring(firstContent.length());
+        return new ModListResult(newHeader + headerEnding + body, true, removedLines, redactedLines);
+    }
+
+    private String rewriteResourceManagerLine(String line) {
+        if (line == null) {
+            return null;
+        }
+        int marker = line.indexOf(RESOURCE_MANAGER);
+        if (marker < 0) {
+            return null;
+        }
+        int after = marker + RESOURCE_MANAGER.length();
+        if (after < line.length() && line.charAt(after) != ' ') {
+            return null;
+        }
+        int start = after;
+        while (start < line.length() && line.charAt(start) == ' ') {
+            start++;
+        }
+        if (start >= line.length()) {
+            return null;
+        }
+        String[] tokens = line.substring(start).split(", ", -1);
+        List<String> kept = new ArrayList<>(tokens.length);
+        boolean removed = false;
+        for (String token : tokens) {
+            String trimmed = token.trim();
+            boolean hide = matchesHiddenMod(trimmed) || (hideSelf && SELF.matcher(trimmed).find())
+                || dropPatterns.matches(trimmed);
+            if (hide) {
+                removed = true;
+            } else {
+                kept.add(token);
+            }
+        }
+        if (!removed) {
+            return null;
+        }
+        return line.substring(0, start) + String.join(", ", kept);
+    }
+
     public List<PreviewLine> preview(String text, int maxEntries) {
         List<PreviewLine> result = new ArrayList<>();
         if (text == null || text.isEmpty() || isEmpty() || maxEntries <= 0) {
@@ -312,6 +507,51 @@ public final class Scrubber {
         for (List<String> record : records) {
             if (result.size() >= maxEntries) {
                 break;
+            }
+            if (isModListText(record)) {
+                boolean[] drop = modListDrops(record);
+                int removedEntries = 0;
+                java.util.Set<String> keptIds = new java.util.LinkedHashSet<>();
+                for (int i = 1; i < record.size(); i++) {
+                    String content = stripEnding(record.get(i));
+                    Matcher entry = MOD_LIST_ENTRY.matcher(content);
+                    if (!entry.matches()) {
+                        continue;
+                    }
+                    if (drop[i]) {
+                        removedEntries++;
+                    } else {
+                        keptIds.add(entry.group(2));
+                    }
+                }
+                if (removedEntries > 0) {
+                    String header = stripEnding(record.get(0));
+                    Matcher count = MOD_LIST_COUNT.matcher(header);
+                    if (count.find()) {
+                        int total = Integer.parseInt(count.group(2));
+                        int newTotal = keptIds.isEmpty() ? Math.max(0, total - removedEntries) : keptIds.size();
+                        String updated = header.substring(0, count.start(2))
+                            + newTotal + header.substring(count.end(2));
+                        if (result.size() < maxEntries) {
+                            result.add(new PreviewLine(header, updated, false));
+                        }
+                    }
+                }
+                for (int i = 1; i < record.size(); i++) {
+                    if (result.size() >= maxEntries) {
+                        break;
+                    }
+                    String content = stripEnding(record.get(i));
+                    if (drop[i]) {
+                        result.add(new PreviewLine(content, "", true));
+                        continue;
+                    }
+                    String redacted = redactLine(content, null);
+                    if (!redacted.equals(content)) {
+                        result.add(new PreviewLine(content, redacted, false));
+                    }
+                }
+                continue;
             }
             if (isRecordDropped(record)) {
                 for (String raw : record) {
@@ -328,7 +568,9 @@ public final class Scrubber {
                     break;
                 }
                 String content = stripEnding(raw);
-                String redacted = redactLine(content, null);
+                String rewritten = rewriteResourceManagerLine(content);
+                String base = rewritten != null ? rewritten : content;
+                String redacted = redactLine(base, null);
                 if (!redacted.equals(content)) {
                     result.add(new PreviewLine(content, redacted, false));
                 }

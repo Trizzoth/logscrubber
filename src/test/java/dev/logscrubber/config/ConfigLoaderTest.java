@@ -237,7 +237,7 @@ class ConfigLoaderTest {
         Path dir = tmp.resolve("config");
         Files.createDirectories(dir);
         Files.writeString(dir.resolve(ConfigLoader.FILE_NAME),
-            "{\"hideSelf\":false,\"literal\":[],\"redactUserPaths\":true}");
+            "{\"configVersion\":3,\"hideSelf\":false,\"literal\":[],\"redactUserPaths\":true}");
 
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 
@@ -329,7 +329,30 @@ class ConfigLoaderTest {
         assertTrue(result.config().hiddenMods.contains("my-mod"));
         assertTrue(result.config().hiddenMods.contains("opsec"));
         assertTrue(result.config().hiddenMods.contains("exploitpreventer"));
+        assertTrue(result.config().hiddenMods.contains("streak-addon"));
+        assertTrue(result.config().literal.contains("nether-pathfinder"));
         assertTrue(result.scrubber().matchesHiddenMod("OpSec v1.1.7.1"));
+    }
+
+    @Test
+    void version2ConfigGetsV3DefaultsMergedOnce() throws Exception {
+        Path dir = tmp.resolve("config");
+        Files.createDirectories(dir);
+        Path file = dir.resolve(ConfigLoader.FILE_NAME);
+        Files.writeString(file,
+            "{\"configVersion\":2,\"literal\":[\"Custom\"],\"hiddenMods\":[\"my-mod\"]}");
+
+        ConfigLoader.LoadResult result = ConfigLoader.load(dir);
+
+        assertEquals(3, result.config().configVersion);
+        assertTrue(result.config().hiddenMods.contains("my-mod"));
+        assertTrue(result.config().hiddenMods.contains("streak-addon"));
+        assertTrue(result.config().hiddenMods.contains("exploit-addon-public"));
+        assertTrue(result.config().hiddenMods.contains("glazed"));
+        assertTrue(result.config().literal.contains("Custom"));
+        assertTrue(result.config().literal.contains("nether-pathfinder"));
+        assertTrue(result.config().literal.contains("PantsMod"));
+        assertTrue(result.config().literal.contains("Reflections took"));
     }
 
     @Test
@@ -339,7 +362,7 @@ class ConfigLoaderTest {
         Path file = dir.resolve(ConfigLoader.FILE_NAME);
         Files.writeString(file, """
             {
-              "configVersion": 2,
+              "configVersion": 3,
               "note": "keep me",
               "nested": {"a": 1},
               "enabled": true,
@@ -363,7 +386,7 @@ class ConfigLoaderTest {
         Path dir = tmp.resolve("config");
         Files.createDirectories(dir);
         Files.writeString(dir.resolve(ConfigLoader.FILE_NAME),
-            "{\"configVersion\":2,\"hideSelf\":false,\"hiddenMods\":[],\"literal\":[],\"regex\":[\"(\"]}");
+            "{\"configVersion\":3,\"hideSelf\":false,\"hiddenMods\":[],\"literal\":[],\"regex\":[\"(\"]}");
 
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 

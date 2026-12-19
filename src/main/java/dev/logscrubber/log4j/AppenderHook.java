@@ -4,12 +4,15 @@ import java.io.RandomAccessFile;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.appender.AbstractOutputStreamAppender;
+import org.apache.logging.log4j.core.appender.ConsoleAppender;
 import org.apache.logging.log4j.core.appender.rewrite.RewriteAppender;
 import org.apache.logging.log4j.core.config.AppenderRef;
 import org.apache.logging.log4j.core.config.Configuration;
@@ -30,6 +33,7 @@ public final class AppenderHook {
     private static boolean liveEnabled;
     private static Configuration attachedConfig;
     private static Appender attachedFileAppender;
+    private static Appender attachedConsoleAppender;
     private static RewriteAppender attachedRewriteAppender;
     private static LoggerConfig attachedRoot;
     private static boolean listenerInstalled;
@@ -47,6 +51,7 @@ public final class AppenderHook {
             closed = false;
             attachedConfig = null;
             attachedFileAppender = null;
+            attachedConsoleAppender = null;
             attachedRewriteAppender = null;
             attachedRoot = null;
             if (!listenerInstalled) {
@@ -86,36 +91,47 @@ public final class AppenderHook {
                 if (config == attachedConfig && isAttachedAlive()) {
                     return;
                 }
-
-                Appender fileAppender = findFileAppender(config);
-                if (fileAppender == null) {
-                    LOGGER.warn("LogScrubber: file appender for logs/latest.log not found; live filter not attached");
-                    return;
-                }
-                if (!(fileAppender instanceof AbstractAppender abstractAppender)) {
-                    LOGGER.warn("LogScrubber: unsupported file appender {}; live filter not attached",
-                        fileAppender.getClass().getName());
-                    return;
-                }
-
-                FileAppenderFilter filter = new FileAppenderFilter(scrubber, stats, config);
-                if (scrubber.hasRedaction()) {
-                    attachRewrite(config, fileAppender, filter);
-                } else {
-                    abstractAppender.addFilter(filter);
-                    attachedConfig = config;
-                    attachedFileAppender = fileAppender;
-                    attachedRewriteAppender = null;
-                    attachedRoot = null;
-                }
-                if (attachedFileAppender == fileAppender) {
-                    scrubExistingLog(fileAppender);
-                }
+                attach(config);
             } catch (Throwable t) {
                 LOGGER.warn("LogScrubber: could not attach live filter: {}", t.toString());
             } finally {
                 attaching = false;
             }
+        }
+    }
+
+    static void attachForTest(Configuration config, Scrubber testScrubber, ScrubStats testStats) {
+        synchronized (LOCK) {
+            scrubber = testScrubber;
+            stats = testStats;
+            liveEnabled = true;
+            closed = false;
+            attaching = false;
+            attachedConfig = null;
+            attachedFileAppender = null;
+            attachedConsoleAppender = null;
+            attachedRewriteAppender = null;
+            attachedRoot = null;
+            attach(config);
+        }
+    }
+
+    private static void attach(Configuration config) {
+        Appender fileAppender = findFileAppender(config);
+        if (fileAppender == null) {
+            LOGGER.warn("LogScrubber: file appender for logs/latest.log not found; live filter not attached");
+            return;
+        }
+        if (!(fileAppender instanceof AbstractAppender abstractAppender)) {
+            LOGGER.warn("LogScrubber: unsupported file appender {}; live filter not attached",
+                fileAppender.getClass().getName());
+            return;
+        }
+        Appender consoleAppender = findConsoleAppender(config);
+        FileAppenderFilter filter = new FileAppenderFilter(scrubber, stats, config);
+        attachRewrite(config, fileAppender, consoleAppender, filter);
+        if (attachedFileAppender == fileAppender) {
+            scrubExistingLog(fileAppender);
         }
     }
 
@@ -216,18 +232,31 @@ public final class AppenderHook {
         if (attachedFileAppender == null || !attachedFileAppender.isStarted()) {
             return false;
         }
+        if (attachedConsoleAppender != null && !attachedConsoleAppender.isStarted()) {
+            return false;
+        }
         return attachedRewriteAppender == null || attachedRewriteAppender.isStarted();
     }
 
-    private static void attachRewrite(Configuration config, Appender fileAppender, FileAppenderFilter filter) {
-        String targetName = fileAppender.getName();
+    private static void attachRewrite(Configuration config, Appender fileAppender, Appender consoleAppender,
+                                      FileAppenderFilter filter) {
+        String fileTarget = fileAppender.getName();
         LoggerConfig root = config.getRootLogger();
-        if (targetName == null || root == null) {
+        if (fileTarget == null || root == null) {
             LOGGER.warn("LogScrubber: root logger or file appender name missing; live redaction not attached");
             return;
         }
+        List<String> targets = new ArrayList<>();
+        targets.add(fileTarget);
+        if (consoleAppender != null && consoleAppender.getName() != null
+            && !targets.contains(consoleAppender.getName())) {
+            targets.add(consoleAppender.getName());
+        }
+        AppenderRef[] refs = new AppenderRef[targets.size()];
+        for (int i = 0; i < targets.size(); i++) {
+            refs[i] = AppenderRef.createAppenderRef(targets.get(i), null, null);
+        }
         ScrubbingRewritePolicy policy = new ScrubbingRewritePolicy(scrubber, stats, config);
-        AppenderRef[] refs = {AppenderRef.createAppenderRef(targetName, null, null)};
         RewriteAppender rewrite = RewriteAppender.createAppender(REWRITE_NAME, null, refs, config, policy, null);
         if (rewrite == null) {
             LOGGER.warn("LogScrubber: could not create rewrite appender; live redaction not attached");
@@ -239,10 +268,13 @@ public final class AppenderHook {
             LOGGER.warn("LogScrubber: rewrite appender failed to start; live redaction not attached");
             return;
         }
-        root.removeAppender(targetName);
+        for (String target : targets) {
+            root.removeAppender(target);
+        }
         root.addAppender(rewrite, null, filter);
         attachedConfig = config;
         attachedFileAppender = fileAppender;
+        attachedConsoleAppender = consoleAppender;
         attachedRewriteAppender = rewrite;
         attachedRoot = root;
     }
@@ -261,6 +293,7 @@ public final class AppenderHook {
             root = attachedRoot;
             attachedConfig = null;
             attachedFileAppender = null;
+            attachedConsoleAppender = null;
             attachedRewriteAppender = null;
             attachedRoot = null;
         }
@@ -312,6 +345,22 @@ public final class AppenderHook {
                 continue;
             }
             if ("File".equals(appender.getName())) {
+                return appender;
+            }
+            if (fallback == null) {
+                fallback = appender;
+            }
+        }
+        return fallback;
+    }
+
+    private static Appender findConsoleAppender(Configuration config) {
+        Appender fallback = null;
+        for (Appender appender : config.getAppenders().values()) {
+            if (!(appender instanceof ConsoleAppender)) {
+                continue;
+            }
+            if ("SysOut".equals(appender.getName()) || "Console".equals(appender.getName())) {
                 return appender;
             }
             if (fallback == null) {

@@ -44,4 +44,22 @@ class FileAppenderFilterTest {
 
         assertEquals(Filter.Result.DENY, filter.filter(event("Failed", new IllegalStateException("boom Wurst"))));
     }
+
+    @Test
+    void passesModListAndResourceManagerEventsToRewrite() {
+        LoggerContext context = new LoggerContext("test");
+        dev.logscrubber.config.ScrubConfig config = new dev.logscrubber.config.ScrubConfig();
+        config.literal = java.util.List.of();
+        config.regex = java.util.List.of();
+        config.whitelist = java.util.List.of();
+        config.hiddenMods = java.util.List.of("meteor-client");
+        FileAppenderFilter filter = new FileAppenderFilter(
+            dev.logscrubber.clean.Scrubber.compile(config, null), null, context.getConfiguration());
+
+        assertEquals(Filter.Result.NEUTRAL, filter.filter(event(
+            "Loading 2 mods:\n\t- meteor-client 1.2\n\t- modmenu 17.0.1", null)));
+        assertEquals(Filter.Result.NEUTRAL, filter.filter(event(
+            "Reloading ResourceManager: vanilla, meteor-client, voicechat", null)));
+        assertEquals(Filter.Result.DENY, filter.filter(event("meteor-client standalone", null)));
+    }
 }

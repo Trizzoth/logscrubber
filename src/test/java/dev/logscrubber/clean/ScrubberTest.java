@@ -284,4 +284,67 @@ class ScrubberTest {
         assertFalse(untouched.changed());
         assertEquals("[main/INFO]: Hello\n", untouched.text());
     }
+
+    @Test
+    void fabricModListIsFilteredLineByLineAndCountUpdated() {
+        ScrubConfig config = base();
+        config.hiddenMods = List.of("baritone", "meteor-client");
+        Scrubber scrubber = compile(config);
+        String input = "[15:36:14] [main/INFO]: Loading 8 mods:\n"
+            + "\t- architectury 19.0.1\n"
+            + "\t- baritone 1.15.0-2-g5393288c\n"
+            + "\t   \\-- dev_babbaj_nether-pathfinder 1.4.1\n"
+            + "\t- bobby 5.2.11.1+mc1.21.11\n"
+            + "\t   |-- com_typesafe_config 1.4.2\n"
+            + "\t- meteor-client 1.21.11-82\n"
+            + "\t   \\-- org_reflections_reflections 0.10.2\n"
+            + "\t- modmenu 17.0.1\n"
+            + "[15:36:15] [main/INFO]: next line\n";
+
+        Scrubber.Result result = scrubber.scrub(input, null);
+
+        assertEquals("[15:36:14] [main/INFO]: Loading 4 mods:\n"
+            + "\t- architectury 19.0.1\n"
+            + "\t- bobby 5.2.11.1+mc1.21.11\n"
+            + "\t   |-- com_typesafe_config 1.4.2\n"
+            + "\t- modmenu 17.0.1\n"
+            + "[15:36:15] [main/INFO]: next line\n", result.text());
+        assertEquals(4, result.removedLines());
+        assertTrue(result.changed());
+    }
+
+    @Test
+    void resourceManagerLineKeepsOtherModsAndHideSelfRemovesOwnToken() {
+        ScrubConfig config = base();
+        config.hiddenMods = List.of("opsec", "meteor-client");
+        config.hideSelf = false;
+        String input = "[15:36:36] [Render thread/INFO]: Reloading ResourceManager: "
+            + "vanilla, bobby, logscrubber, meteor-client, opsec, ui-utils, voicechat\n";
+
+        Scrubber.Result keepSelf = compile(config).scrub(input, null);
+        assertEquals("[15:36:36] [Render thread/INFO]: Reloading ResourceManager: "
+            + "vanilla, bobby, logscrubber, ui-utils, voicechat\n", keepSelf.text());
+
+        config.hideSelf = true;
+        Scrubber.Result hideSelf = compile(config).scrub(input, null);
+        assertEquals("[15:36:36] [Render thread/INFO]: Reloading ResourceManager: "
+            + "vanilla, bobby, ui-utils, voicechat\n", hideSelf.text());
+    }
+
+    @Test
+    void liveBodyRewritesModListAndResourceManagerWithoutRedaction() {
+        ScrubConfig config = base();
+        config.hiddenMods = List.of("meteor-client");
+        Scrubber scrubber = compile(config);
+        String modList = "Loading 2 mods:\n\t- meteor-client 1.2\n\t- modmenu 17.0.1";
+        String resource = "Reloading ResourceManager: vanilla, meteor-client, voicechat";
+
+        assertTrue(scrubber.mayRewriteEventMessage(modList));
+        assertTrue(scrubber.matchesDropRecord("plain meteor-client line"));
+        assertFalse(scrubber.matchesDropRecord(modList));
+        Scrubber.Result listResult = scrubber.redactBody(modList, null);
+        assertEquals("Loading 1 mods:\n\t- modmenu 17.0.1", listResult.text());
+        Scrubber.Result resourceResult = scrubber.redactBody(resource, null);
+        assertEquals("Reloading ResourceManager: vanilla, voicechat", resourceResult.text());
+    }
 }

@@ -13,12 +13,15 @@ public final class ScrubConfig {
     public static final String PROFILE_DAILY = "daily";
     public static final String PROFILE_PRIVACY = "privacy";
     public static final String PROFILE_GHOST = "ghost";
-    public static final int CURRENT_CONFIG_VERSION = 2;
+    public static final int CURRENT_CONFIG_VERSION = 3;
     public static final List<String> DEFAULT_HIDDEN_MODS = List.of(
         "opsec", "exploitpreventer", "ui_utils",
         "meteor-client", "meteorplus", "meteor-rejects", "meteorist",
-        "baritone", "wurst", "liquidbounce", "bleachhack", "thunderhack",
+        "baritone", "streak-addon", "exploit-addon-public", "glazed",
+        "wurst", "liquidbounce", "bleachhack", "thunderhack",
         "asteroid", "autism", "boxclient", "fireclient", "optixclient");
+    public static final List<String> DEFAULT_LITERALS_V3 = List.of(
+        "nether-pathfinder", "PantsMod", "Reflections took", "seedcrackerx-api");
 
     public int configVersion = CURRENT_CONFIG_VERSION;
     public boolean enabled = true;
@@ -49,7 +52,8 @@ public final class ScrubConfig {
         "asteroid", "autism",
         "boxclient", "Box Client",
         "fireclient", "FireClient",
-        "optixclient", "Optix Client", "[Optix]"));
+        "optixclient", "Optix Client", "[Optix]",
+        "nether-pathfinder", "PantsMod", "Reflections took", "seedcrackerx-api"));
     public List<String> regex = new ArrayList<>();
 
     public static ScrubConfig defaults() {

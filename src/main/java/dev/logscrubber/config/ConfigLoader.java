@@ -95,6 +95,7 @@ public final class ConfigLoader {
                 config = GSON.fromJson(root, ScrubConfig.class);
                 if (!object.has("configVersion") || config.configVersion < ScrubConfig.CURRENT_CONFIG_VERSION) {
                     mergeDefaultHiddenMods(config);
+                    mergeDefaultLiteralsV3(config);
                     config.configVersion = ScrubConfig.CURRENT_CONFIG_VERSION;
                 }
             }
@@ -139,6 +140,19 @@ public final class ConfigLoader {
                 .anyMatch(existing -> existing != null && existing.trim().equalsIgnoreCase(id));
             if (!present) {
                 config.hiddenMods.add(id);
+            }
+        }
+    }
+
+    private static void mergeDefaultLiteralsV3(ScrubConfig config) {
+        if (config.literal == null) {
+            config.literal = new ArrayList<>();
+        }
+        for (String value : ScrubConfig.DEFAULT_LITERALS_V3) {
+            boolean present = config.literal.stream()
+                .anyMatch(existing -> existing != null && existing.trim().equalsIgnoreCase(value));
+            if (!present) {
+                config.literal.add(value);
             }
         }
     }
