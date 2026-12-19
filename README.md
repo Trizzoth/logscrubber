@@ -10,7 +10,7 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 
 - **Live filter:** hooks the vanilla `File` Log4j appender at `preLaunch` and returns `DENY` for matching events before they reach `latest.log`. The console is left untouched.
 - **Clean shutdown:** on normal client exit, scrubs `logs/latest.log`, `logs/*.log.gz` and `logs/*.log`. Files are only rewritten when something actually changes.
-- **Hides LogScrubber itself by default:** `hideSelf` removes the `logscrubber` mod-list entry and any LogScrubber log lines.
+- **Hides LogScrubber itself by default:** `hideSelf` removes the `logscrubber` entry and mod count from Mod Menu (when Mod Menu is installed), the Fabric Loader startup mod-list lines, and LogScrubber's own log lines. No Mod Menu dependency; the compatibility hook is optional and safe when Mod Menu is absent.
 - **Simple config:** two flat lists, `literal` and `regex`, in `config/logscrubber.json`.
 - **Safe by default:** excluded files are never touched, malformed config is never overwritten, and a corrupt `.log.gz` is skipped without stopping the rest.
 
@@ -67,7 +67,7 @@ LogScrubber is a normal Fabric mod, not a Meteor addon. It can be used with or w
 |---|---|---|
 | `enabled` | `true` | Master switch. When `false`, LogScrubber does nothing. |
 | `caseInsensitive` | `true` | Ignore case for both pattern lists. |
-| `hideSelf` | `true` | Always hide LogScrubber itself (`logscrubber` lines, including the mod-list entry). It ignores `caseInsensitive`. |
+| `hideSelf` | `true` | Always hide LogScrubber itself: Mod Menu entry and mod count, Fabric Loader startup mod-list lines, and any log line containing `logscrubber`. It ignores `caseInsensitive`. |
 | `literal` | list above | Plain substrings. Anywhere a string appears on a line, that line (or whole log event) is removed. Regex characters such as `+` or `.` are treated literally. |
 | `regex` | `[]` | Java regular expressions, tested against each log line with `find()`. Invalid expressions are skipped with a warning. |
 
@@ -77,14 +77,15 @@ LogScrubber is a normal Fabric mod, not a Meteor addon. It can be used with or w
   `"my-mod-id"`
 - To hide a pattern, add it to `regex`:
   `"my-mod[-_]?(client|addon)"`
-- To stop hiding LogScrubber itself, set `"hideSelf": false`.
+- To show LogScrubber again in logs and Mod Menu, set `"hideSelf": false`.
 
 ### Matching rules
 
 - Matching is **per log event**, not per individual line: if any line of a multi-line stack trace matches, the whole event is removed. This keeps the log identical to what the live `DENY` filter would have written.
 - With `regex`, `^` and `$` match the start and end of each line.
 - A missing config is created automatically. Invalid JSON or a config with no usable patterns and `hideSelf: false` disables filtering and cleanup for that session without overwriting the file.
-- Config is read at startup; restart after editing it.
+- Invalid regex entries and other config problems are logged as `Config warning: ...` and skipped, so one typo does not disable the rest. These warnings do not mention `logscrubber` and stay visible in the log even with `hideSelf: true`.
+- Config is read at startup; restart after editing it. Mod Menu hiding also happens at startup.
 
 ## How Minecraft logs work
 
@@ -112,11 +113,23 @@ What this means in practice:
 - Line endings can be CRLF or LF depending on the writer; LogScrubber preserves the original endings of every line it keeps.
 - Out of scope and never modified by LogScrubber: `hs_err_pid*.log`, `debug.log`, `crash-reports/`, launcher logs and server logs.
 
+### Log files at a glance
+
+| Path | What it is | LogScrubber behavior |
+|---|---|---|
+| `logs/latest.log` | Current session, plain text, Log4j pattern above. Rolled at next startup. | Filtered live after `preLaunch`; scrubbed again on normal shutdown. |
+| `logs/YYYY-MM-DD-N.log.gz` | Previous session rolled by Log4j and compressed with gzip. | Scrubbed on normal shutdown (only rewritten if something changed). |
+| `logs/*.log` | Other plain log files in `logs/`. | Scrubbed on normal shutdown, except `debug.log` and `hs_err_pid*.log`. |
+| `logs/*.log.gz` | Other gzip log files in `logs/`. | Scrubbed on normal shutdown, except `debug.log.gz`. Corrupt archives are left untouched. |
+| `logs/debug.log`, `logs/hs_err_pid*.log` | Diagnostic logs some setups create; `hs_err_pid*` is the JVM fatal error log. | Never modified. |
+| `crash-reports/`, launcher logs | Crash reports and PrismLauncher logs outside the instance's `logs/`. | Never modified. |
+
 ## Limits
 
 - A crash or forced kill skips the shutdown cleanup. Lines written after `preLaunch` were still filtered live, but earlier startup lines (banner and mod list) remain.
 - Only `logs/latest.log`, `logs/*.log.gz` and `logs/*.log` are touched. Crash reports, JVM crash files, launcher logs and telemetry are not.
 - The live filter targets `latest.log`; the console and PrismLauncher's console capture continue to show matching lines.
+- `hideSelf` hides the Mod Menu entry, mod count and log lines. It does not delete the jar or hide LogScrubber from mod-specific lists other than Mod Menu (vanilla Minecraft has no in-game mods list).
 - Jars, config files and other client-side files are not hidden by this mod.
 
 ## Build
@@ -140,7 +153,7 @@ src/main/java/dev/logscrubber/
   match/                       compiled literal/regex pattern set
   log4j/                       File appender hook and DENY filter
   clean/                       log-event scrubber and file/gzip cleaner
-src/client/java/...            client entrypoint and Minecraft.close() mixin
+src/client/java/...            client entrypoint, Minecraft.close() mixin, optional Mod Menu mixin
 src/main/resources/            fabric.mod.json and mod icon
 assets/                        logo.svg, logo.png, icon.svg, icon.png
 ```

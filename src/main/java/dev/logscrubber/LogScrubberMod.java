@@ -19,6 +19,7 @@ public final class LogScrubberMod implements PreLaunchEntrypoint {
 
     private static volatile PatternSet activePatterns;
     private static volatile Path gameDir;
+    private static volatile boolean hideSelfActive;
     private static volatile boolean stoppingHookRan;
 
     @Override
@@ -32,19 +33,26 @@ public final class LogScrubberMod implements PreLaunchEntrypoint {
 
             ConfigLoader.LoadResult result = ConfigLoader.load(dir.resolve("config"));
             for (String warning : result.warnings()) {
-                LOGGER.warn("LogScrubber config: {}", warning);
+                LOGGER.warn("Config warning: {}", warning);
             }
             if (!result.active()) {
                 activePatterns = null;
+                hideSelfActive = false;
                 return;
             }
 
             activePatterns = result.patterns();
+            hideSelfActive = result.config() != null && result.config().hideSelf;
             AppenderHook.install(result.patterns());
         } catch (Throwable t) {
             activePatterns = null;
-            LOGGER.warn("LogScrubber disabled after initialization failure: {}", t.toString());
+            hideSelfActive = false;
+            LOGGER.warn("Log filtering disabled after initialization failure: {}", t.toString());
         }
+    }
+
+    public static boolean hidesSelf() {
+        return hideSelfActive;
     }
 
     public static void ensureLiveFilter() {

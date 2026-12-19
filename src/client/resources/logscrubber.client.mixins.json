@@ -4,7 +4,8 @@
   "package": "dev.logscrubber.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "MinecraftCloseMixin"
+    "MinecraftCloseMixin",
+    "ModMenuMixin"
   ],
   "injectors": {
     "defaultRequire": 1
