@@ -29,6 +29,7 @@ public final class LogScrubberModsScreen extends Screen {
     private List<ModEntry> filtered = List.of();
     private String query = "";
     private String error;
+    private String saveError;
     private String notice;
     private int page;
     private int pageSize;
@@ -135,11 +136,7 @@ public final class LogScrubberModsScreen extends Screen {
     }
 
     private void cycleLanguage() {
-        String next = Lang.next();
-        if (config != null) {
-            config.language = next;
-            save();
-        }
+        saveError = LogScrubberUi.cycleLanguage(configDir, config);
         rebuildWidgets();
     }
 
@@ -182,6 +179,20 @@ public final class LogScrubberModsScreen extends Screen {
         return -1;
     }
 
+    static int hiddenLoadedCount(ScrubConfig config) {
+        if (config == null || config.hiddenMods == null || config.hiddenMods.isEmpty()) {
+            return 0;
+        }
+        int hidden = 0;
+        for (ModContainer container : FabricLoader.getInstance().getAllMods()) {
+            String id = container.getMetadata().getId();
+            if (!BUILT_IN.contains(id) && indexOfMod(config.hiddenMods, id) >= 0) {
+                hidden++;
+            }
+        }
+        return hidden;
+    }
+
     private void updateRows() {
         int from = page * pageSize;
         for (int slot = 0; slot < modButtons.size(); slot++) {
@@ -211,7 +222,7 @@ public final class LogScrubberModsScreen extends Screen {
             nextButton.active = page < pageCount() - 1;
         }
         if (clearButton != null) {
-            clearButton.active = config != null && config.hiddenMods != null && !config.hiddenMods.isEmpty();
+            clearButton.active = hiddenLoadedCount(config) > 0;
         }
     }
 
@@ -258,6 +269,7 @@ public final class LogScrubberModsScreen extends Screen {
         try {
             ConfigLoader.save(configDir, config);
             error = null;
+            saveError = null;
             notice = Lang.t("status.saved");
             return true;
         } catch (IOException e) {
@@ -288,7 +300,13 @@ public final class LogScrubberModsScreen extends Screen {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         guiGraphics.drawCenteredString(font, LogScrubberUi.bold(Lang.t("mods.title"), LogScrubberUi.TEXT),
             width / 2, panelY + 7, 0xFFFFFF);
-        if (notice != null) {
+        if (saveError != null) {
+            LogScrubberUi.centered(guiGraphics, font, saveError, width / 2, panelY + 19,
+                LogScrubberUi.BAD, innerW);
+        } else if (error != null) {
+            LogScrubberUi.centered(guiGraphics, font, error, width / 2, panelY + 19,
+                LogScrubberUi.BAD, innerW);
+        } else if (notice != null) {
             LogScrubberUi.centered(guiGraphics, font, notice, width / 2, panelY + 19,
                 LogScrubberUi.WARN, innerW);
         } else {
@@ -305,7 +323,7 @@ public final class LogScrubberModsScreen extends Screen {
                 panelY + 122, LogScrubberUi.MUTED, innerW);
         }
 
-        int hidden = config == null || config.hiddenMods == null ? 0 : config.hiddenMods.size();
+        int hidden = hiddenLoadedCount(config);
         String pageText = Lang.t("mods.page", page + 1, pageCount());
         String hiddenText = Lang.t("mods.hiddenCount", hidden);
         int pageWidth = LogScrubberUi.pillWidth(font, pageText);
@@ -317,10 +335,6 @@ public final class LogScrubberModsScreen extends Screen {
         LogScrubberUi.pill(guiGraphics, font, hiddenText, px + pageWidth + 6, py,
             hidden > 0 ? 0xFF34202A : 0xFF1B1B2B, hidden > 0 ? 0xFF8A3B47 : 0xFF323248,
             hidden > 0 ? LogScrubberUi.BAD : LogScrubberUi.MUTED);
-        if (error != null) {
-            LogScrubberUi.centered(guiGraphics, font, error, width / 2, panelY + panelH - 58,
-                LogScrubberUi.BAD, innerW);
-        }
     }
 
     @Override

@@ -1,6 +1,5 @@
 package dev.logscrubber.client;
 
-import java.io.IOException;
 import java.nio.file.Path;
 
 import dev.logscrubber.config.ConfigLoader;
@@ -43,17 +42,8 @@ public final class LogScrubberInfoScreen extends Screen {
     }
 
     private void cycleLanguage() {
-        String next = Lang.next();
         ScrubConfig config = ConfigLoader.load(configDir).config();
-        if (config != null) {
-            config.language = next;
-            try {
-                ConfigLoader.save(configDir, config);
-                saveError = null;
-            } catch (IOException e) {
-                saveError = Lang.t("error.save", e.getMessage());
-            }
-        }
+        saveError = LogScrubberUi.cycleLanguage(configDir, config);
         rebuildWidgets();
     }
 

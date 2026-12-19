@@ -12,7 +12,7 @@ export JAVA_HOME="$HOME/AppData/Roaming/PrismLauncher/java/java-runtime-delta"
 ```
 
 - Single test: `./gradlew test --no-daemon --tests 'dev.logscrubber.clean.ScrubberTest'`
-- Output: `build/libs/logscrubber-<mod_version>.jar`. JUnit 5 tests (currently 56).
+- Output: `build/libs/logscrubber-<mod_version>.jar`. JUnit 5 tests (currently 59).
 - CI (`.github/workflows/build.yml`) runs `./gradlew build --no-daemon` on push/PR and uploads the jar.
 
 ## Architecture
@@ -31,7 +31,7 @@ export JAVA_HOME="$HOME/AppData/Roaming/PrismLauncher/java/java-runtime-delta"
 - Malformed or non-object JSON config must never be overwritten; disable filtering for that session with `Config warning: ...` lines that do not contain `logscrubber` (so they survive `hideSelf`).
 - Profiles only reset/apply toggle booleans; they never erase `literal`, `regex`, `whitelist` or `hiddenMods`. Legacy `support` maps to `privacy`. `ghost` is the cheat-client profile: only `liveFilter`, `stats`, `scrubCrashReports`, `hideSelf` ON, all redactions OFF.
 - Four redaction categories default OFF; `hideSelf` defaults OFF. `caseInsensitive` affects only `literal`, `regex`, `whitelist`; `hideSelf` and `hiddenMods` are always case-insensitive and override the whitelist.
-- `hiddenMods` defaults to `opsec`, `exploitpreventer`, `ui_utils`, the known cheat clients (meteor-client, meteorplus, meteor-rejects, meteorist, baritone, wurst, liquidbounce, bleachhack, thunderhack, asteroid, autism, boxclient, fireclient, optixclient) and common cheat addons (streak-addon, exploit-addon-public, glazed). Profiles never clear `hiddenMods`. `configVersion` is 3: older configs get the current default hidden mods and v3 literal additions (nether-pathfinder, PantsMod, Reflections took, seedcrackerx-api) merged once on load; `ConfigLoader.save` preserves unknown top-level JSON fields.
+- `hiddenMods` defaults to `opsec`, `exploitpreventer`, `ui_utils`, the known cheat clients (meteor-client, meteorplus, meteor-rejects, meteorist, baritone, wurst, liquidbounce, bleachhack, thunderhack, asteroid, autism, boxclient, fireclient, optixclient), common cheat addons (streak-addon, exploit-addon-public, glazed) plus Minescript and DonutAH. Profiles never clear `hiddenMods`. `configVersion` is 4: older configs get the current default hidden mods, v3 literal additions (nether-pathfinder, PantsMod, Reflections took, seedcrackerx-api), v4 literal additions (generic hidden-mod leftovers such as Failed to load system font, Registering ..., saving seeds...) and default regexes (UI Utils version check, font families, bare Loading/Loaded in/Saving, DonutAH bare scalar lines) merged once on load; `ConfigLoader.save` preserves unknown top-level JSON fields.
 - UI screens save immediately, but runtime behavior only changes after restart. Use the custom widgets (`LogScrubberButton`, `LogScrubberModButton`, `LogScrubberUi`) instead of vanilla gray buttons. In-game mod icon is `src/main/resources/assets/logscrubber/icon.png`; root `assets/` holds logo/icon sources.
 
 ## Verification and release

@@ -1,5 +1,10 @@
 package dev.logscrubber.client;
 
+import java.io.IOException;
+import java.nio.file.Path;
+
+import dev.logscrubber.config.ConfigLoader;
+import dev.logscrubber.config.ScrubConfig;
 import dev.logscrubber.i18n.Lang;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -58,6 +63,20 @@ final class LogScrubberUi {
     static LogScrubberButton languageButton(int x, int y, Runnable onCycle) {
         return button(x, y, 34, 16, colored(Lang.shortCode(), TEXT), onCycle, LogScrubberButton.Variant.NORMAL)
             .withTooltip(Lang.t("language.tooltip", Lang.nativeName()));
+    }
+
+    static String cycleLanguage(Path configDir, ScrubConfig config) {
+        String next = Lang.next();
+        if (config == null) {
+            return null;
+        }
+        config.language = next;
+        try {
+            ConfigLoader.save(configDir, config);
+            return null;
+        } catch (IOException e) {
+            return Lang.t("error.save", e.getMessage());
+        }
     }
 
     static void pill(GuiGraphics graphics, Font font, String text, int x, int y, int background, int border, int color) {

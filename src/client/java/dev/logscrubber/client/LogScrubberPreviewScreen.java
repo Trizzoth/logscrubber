@@ -119,16 +119,7 @@ public final class LogScrubberPreviewScreen extends Screen {
     }
 
     private void cycleLanguage() {
-        String next = Lang.next();
-        if (config != null) {
-            config.language = next;
-            try {
-                ConfigLoader.save(configDir, config);
-                saveError = null;
-            } catch (IOException e) {
-                saveError = Lang.t("error.save", e.getMessage());
-            }
-        }
+        saveError = LogScrubberUi.cycleLanguage(configDir, config);
         rebuildWidgets();
     }
 

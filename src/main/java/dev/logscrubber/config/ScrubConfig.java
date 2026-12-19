@@ -13,15 +13,30 @@ public final class ScrubConfig {
     public static final String PROFILE_DAILY = "daily";
     public static final String PROFILE_PRIVACY = "privacy";
     public static final String PROFILE_GHOST = "ghost";
-    public static final int CURRENT_CONFIG_VERSION = 3;
+    public static final int CURRENT_CONFIG_VERSION = 4;
     public static final List<String> DEFAULT_HIDDEN_MODS = List.of(
         "opsec", "exploitpreventer", "ui_utils",
         "meteor-client", "meteorplus", "meteor-rejects", "meteorist",
         "baritone", "streak-addon", "exploit-addon-public", "glazed",
+        "minescript", "donutah",
         "wurst", "liquidbounce", "bleachhack", "thunderhack",
         "asteroid", "autism", "boxclient", "fireclient", "optixclient");
     public static final List<String> DEFAULT_LITERALS_V3 = List.of(
         "nether-pathfinder", "PantsMod", "Reflections took", "seedcrackerx-api");
+    public static final List<String> DEFAULT_LITERALS_V4 = List.of(
+        "Failed to load system font",
+        "Registering custom factories...",
+        "Registering modules...",
+        "Registering commands...",
+        "Registering HUD text presets...",
+        "saving seeds...");
+    public static final List<String> DEFAULT_REGEXES = List.of(
+        "Latest version: \\S+ Current version: \\S+",
+        "Found \\d+ font families\\.",
+        "\\]: Loading$",
+        "\\]: Loaded in \\d+ milliseconds$",
+        "\\]: Saving$",
+        "\\]: (?:All|Blacklist|true|false|-?\\d+(?:\\.\\d+)?|\\[\\])$");
 
     public int configVersion = CURRENT_CONFIG_VERSION;
     public boolean enabled = true;
@@ -39,22 +54,28 @@ public final class ScrubConfig {
     public List<String> whitelist = new ArrayList<>(List.of(
         "Reference map .* could not be read"));
     public List<String> hiddenMods = new ArrayList<>(DEFAULT_HIDDEN_MODS);
-    public List<String> literal = new ArrayList<>(List.of(
-        "Protecting against: TrackPack",
-        "meteor-client", "ClientCheats", "Meteor", "clientcheats",
-        "meteorplus", "Meteor+", "meteor-rejects", "Meteor Rejects", "meteorist",
-        "TrouserStreak", "streak-addon", "pwn.noobs.trouserstreak",
-        "baritone",
-        "wurst", "Wurst Client", "net.wurstclient",
-        "liquidbounce", "LiquidBounce", "net.ccbluex.liquidbounce",
-        "bleachhack", "BleachHack", "org.bleachhack",
-        "thunderhack", "ThunderHack", "thunder.hack",
-        "asteroid", "autism",
-        "boxclient", "Box Client",
-        "fireclient", "FireClient",
-        "optixclient", "Optix Client", "[Optix]",
-        "nether-pathfinder", "PantsMod", "Reflections took", "seedcrackerx-api"));
-    public List<String> regex = new ArrayList<>();
+    public List<String> literal = defaultLiterals();
+    public List<String> regex = new ArrayList<>(DEFAULT_REGEXES);
+
+    private static List<String> defaultLiterals() {
+        List<String> values = new ArrayList<>(List.of(
+            "Protecting against: TrackPack",
+            "meteor-client", "ClientCheats", "Meteor", "clientcheats",
+            "meteorplus", "Meteor+", "meteor-rejects", "Meteor Rejects", "meteorist",
+            "TrouserStreak", "streak-addon", "pwn.noobs.trouserstreak",
+            "baritone",
+            "wurst", "Wurst Client", "net.wurstclient",
+            "liquidbounce", "LiquidBounce", "net.ccbluex.liquidbounce",
+            "bleachhack", "BleachHack", "org.bleachhack",
+            "thunderhack", "ThunderHack", "thunder.hack",
+            "asteroid", "autism",
+            "boxclient", "Box Client",
+            "fireclient", "FireClient",
+            "optixclient", "Optix Client", "[Optix]"));
+        values.addAll(DEFAULT_LITERALS_V3);
+        values.addAll(DEFAULT_LITERALS_V4);
+        return values;
+    }
 
     public static ScrubConfig defaults() {
         return new ScrubConfig();

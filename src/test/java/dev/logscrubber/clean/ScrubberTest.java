@@ -347,4 +347,47 @@ class ScrubberTest {
         Scrubber.Result resourceResult = scrubber.redactBody(resource, null);
         assertEquals("Reloading ResourceManager: vanilla, voicechat", resourceResult.text());
     }
+
+    @Test
+    void defaultsDropMinescriptOrphanAndDonutAhDebugLines() {
+        Scrubber scrubber = compile(ScrubConfig.defaults());
+        assertTrue(scrubber.matchesHiddenMod("\t- donutah 1.0.64"));
+        assertTrue(scrubber.matchesHiddenMod("Error loading class: net/minescript/common/Minescript"));
+        String input = "[15:53:56] [main/WARN]: Error loading class: net/minescript/common/Minescript (java.lang.ClassNotFoundException: net/minescript/common/Minescript)\n"
+            + "[15:54:09] [Render thread/INFO]: [DonutAH] Initialized. API: http://203.0.113.9:3001/api\n"
+            + "[15:54:09] [Render thread/INFO]: true\n"
+            + "[15:54:09] [Render thread/INFO]: All\n"
+            + "[15:54:09] [Render thread/INFO]: Blacklist\n"
+            + "[15:54:09] [Render thread/INFO]: []\n"
+            + "[15:54:09] [Render thread/INFO]: -156\n"
+            + "[15:54:09] [Render thread/INFO]: 0.01\n"
+            + "[15:54:09] [Render thread/INFO]: [Indigo] Different rendering plugin detected\n";
+
+        Scrubber.Result result = scrubber.scrub(input, null);
+
+        assertEquals("[15:54:09] [Render thread/INFO]: [Indigo] Different rendering plugin detected\n", result.text());
+    }
+
+    @Test
+    void defaultsDropGenericHiddenModMessagesOffline() {
+        Scrubber scrubber = compile(ScrubConfig.defaults());
+        String input = "[15:51:50] [Render thread/INFO]: Latest version: 2.4.0 Current version: 2.4.0+1.21.11\n"
+            + "[15:51:56] [Render thread/WARN]: Failed to load system font DejaVu Sans Regular (C:\\Windows\\Fonts\\DejaVuSans.ttf)\n"
+            + "[15:51:57] [Render thread/INFO]: Found 108 font families.\n"
+            + "[15:51:58] [Render thread/INFO]: Registering custom factories...\n"
+            + "[15:51:58] [Render thread/INFO]: Registering modules...\n"
+            + "[15:51:58] [Render thread/INFO]: Registering commands...\n"
+            + "[15:51:58] [Render thread/INFO]: Registering HUD text presets...\n"
+            + "[15:51:58] [Render thread/INFO]: Loading\n"
+            + "[15:51:58] [Render thread/INFO]: Loaded in 132 milliseconds\n"
+            + "[15:52:05] [Thread-15/INFO]: [STDOUT]: saving seeds...\n"
+            + "[15:52:05] [Thread-16/INFO]: Saving\n"
+            + "[15:52:05] [Render thread/INFO]: Loaded in 132 milliseconds for 5 chunks\n"
+            + "[15:52:05] [Render thread/INFO]: keep this\n";
+
+        Scrubber.Result result = scrubber.scrub(input, null);
+
+        assertEquals("[15:52:05] [Render thread/INFO]: Loaded in 132 milliseconds for 5 chunks\n"
+            + "[15:52:05] [Render thread/INFO]: keep this\n", result.text());
+    }
 }

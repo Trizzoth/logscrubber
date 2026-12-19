@@ -131,13 +131,8 @@ public final class AppenderHook {
         FileAppenderFilter filter = new FileAppenderFilter(scrubber, stats, config);
         attachRewrite(config, fileAppender, consoleAppender, filter);
         if (attachedFileAppender == fileAppender) {
-            scrubExistingLog(fileAppender);
+            scrubExistingLog(fileAppender, scrubber, stats);
         }
-    }
-
-
-    private static void scrubExistingLog(Appender fileAppender) {
-        scrubExistingLog(fileAppender, scrubber, stats);
     }
 
     static void scrubExistingLog(Appender fileAppender, Scrubber targetScrubber, ScrubStats targetStats) {

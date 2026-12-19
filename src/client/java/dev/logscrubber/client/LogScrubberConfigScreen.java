@@ -24,6 +24,7 @@ public final class LogScrubberConfigScreen extends Screen {
     private ScrubConfig config;
     private String note;
     private String error;
+    private String saveError;
     private String status;
     private int panelX;
     private int panelY;
@@ -113,7 +114,7 @@ public final class LogScrubberConfigScreen extends Screen {
                 LogScrubberUi.colored(Lang.t("button.export"), LogScrubberUi.TEXT), this::exportCleanLog,
                 LogScrubberButton.Variant.NORMAL)
                 .withTooltip(Lang.t("tip.export")));
-            int hiddenCount = config.hiddenMods == null ? 0 : config.hiddenMods.size();
+            int hiddenCount = LogScrubberModsScreen.hiddenLoadedCount(config);
             addRenderableWidget(LogScrubberUi.button(innerX + (actionWidth + actionGap) * 2, actionY,
                 actionWidth, 20, LogScrubberUi.colored(Lang.t("button.mods", hiddenCount), LogScrubberUi.TEXT),
                 this::openMods, LogScrubberButton.Variant.NORMAL)
@@ -131,11 +132,7 @@ public final class LogScrubberConfigScreen extends Screen {
     }
 
     private void cycleLanguage() {
-        String next = Lang.next();
-        if (config != null) {
-            config.language = next;
-            save();
-        }
+        saveError = LogScrubberUi.cycleLanguage(configDir, config);
         rebuildWidgets();
     }
 
@@ -186,6 +183,8 @@ public final class LogScrubberConfigScreen extends Screen {
             if (config.hideSelf && minecraft != null) {
                 minecraft.setScreen(new LogScrubberInfoScreen(this));
             }
+        } else {
+            config = ConfigLoader.load(configDir).config();
         }
     }
 
@@ -215,6 +214,7 @@ public final class LogScrubberConfigScreen extends Screen {
             Path gameDir = FabricLoader.getInstance().getGameDir();
             LogCleaner.ExportResult result = LogCleaner.exportCleanLog(gameDir, scrubber);
             error = null;
+            saveError = null;
             status = Lang.t("status.exported", result.removedLines(), result.redactedLines());
         } catch (IOException e) {
             status = null;
@@ -226,6 +226,7 @@ public final class LogScrubberConfigScreen extends Screen {
         try {
             ConfigLoader.save(configDir, config);
             error = null;
+            saveError = null;
             return true;
         } catch (IOException e) {
             error = Lang.t("error.save", e.getMessage());
@@ -274,7 +275,9 @@ public final class LogScrubberConfigScreen extends Screen {
 
         String stats = config.stats ? statsLine(LogScrubberMod.stats()) : Lang.t("stats.off");
         LogScrubberUi.centered(guiGraphics, font, stats, width / 2, panelY + 207, LogScrubberUi.MUTED, innerW);
-        if (error != null) {
+        if (saveError != null) {
+            LogScrubberUi.centered(guiGraphics, font, saveError, width / 2, panelY + 220, LogScrubberUi.BAD, innerW);
+        } else if (error != null) {
             LogScrubberUi.centered(guiGraphics, font, error, width / 2, panelY + 220, LogScrubberUi.BAD, innerW);
         } else if (status != null) {
             LogScrubberUi.centered(guiGraphics, font, status, width / 2, panelY + 220, LogScrubberUi.GOOD, innerW);

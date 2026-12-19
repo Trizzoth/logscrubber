@@ -419,7 +419,7 @@ public final class Scrubber {
         int removedLines = 0;
         int removedEntries = 0;
         int redactedLines = 0;
-        java.util.Set<String> keptIds = new java.util.LinkedHashSet<>();
+        Set<String> keptIds = new LinkedHashSet<>();
         StringBuilder body = new StringBuilder();
         for (int i = 1; i < lines.size(); i++) {
             String raw = lines.get(i);
@@ -447,7 +447,7 @@ public final class Scrubber {
         if (!changed) {
             return new ModListResult(String.join("", lines), false, 0, 0);
         }
-        int newTotal = keptIds.isEmpty() ? Math.max(0, total - removedEntries) : keptIds.size();
+        int newTotal = modListTotal(total, removedEntries, keptIds);
         if (stats != null && removedLines > 0) {
             stats.add(ScrubStats.Category.DROPPED, removedLines);
         }
@@ -458,6 +458,10 @@ public final class Scrubber {
             + firstContent.substring(header.end(2));
         String headerEnding = firstRaw.substring(firstContent.length());
         return new ModListResult(newHeader + headerEnding + body, true, removedLines, redactedLines);
+    }
+
+    private static int modListTotal(int total, int removedEntries, Set<String> keptIds) {
+        return keptIds.isEmpty() ? Math.max(0, total - removedEntries) : keptIds.size();
     }
 
     private String rewriteResourceManagerLine(String line) {
@@ -511,7 +515,7 @@ public final class Scrubber {
             if (isModListText(record)) {
                 boolean[] drop = modListDrops(record);
                 int removedEntries = 0;
-                java.util.Set<String> keptIds = new java.util.LinkedHashSet<>();
+                Set<String> keptIds = new LinkedHashSet<>();
                 for (int i = 1; i < record.size(); i++) {
                     String content = stripEnding(record.get(i));
                     Matcher entry = MOD_LIST_ENTRY.matcher(content);
@@ -529,7 +533,7 @@ public final class Scrubber {
                     Matcher count = MOD_LIST_COUNT.matcher(header);
                     if (count.find()) {
                         int total = Integer.parseInt(count.group(2));
-                        int newTotal = keptIds.isEmpty() ? Math.max(0, total - removedEntries) : keptIds.size();
+                        int newTotal = modListTotal(total, removedEntries, keptIds);
                         String updated = header.substring(0, count.start(2))
                             + newTotal + header.substring(count.end(2));
                         if (result.size() < maxEntries) {

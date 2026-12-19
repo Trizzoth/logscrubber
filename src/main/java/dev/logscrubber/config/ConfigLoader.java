@@ -95,7 +95,8 @@ public final class ConfigLoader {
                 config = GSON.fromJson(root, ScrubConfig.class);
                 if (!object.has("configVersion") || config.configVersion < ScrubConfig.CURRENT_CONFIG_VERSION) {
                     mergeDefaultHiddenMods(config);
-                    mergeDefaultLiteralsV3(config);
+                    mergeDefaultLiterals(config);
+                    mergeDefaultRegexes(config);
                     config.configVersion = ScrubConfig.CURRENT_CONFIG_VERSION;
                 }
             }
@@ -135,24 +136,32 @@ public final class ConfigLoader {
         if (config.hiddenMods == null) {
             config.hiddenMods = new ArrayList<>();
         }
-        for (String id : ScrubConfig.DEFAULT_HIDDEN_MODS) {
-            boolean present = config.hiddenMods.stream()
-                .anyMatch(existing -> existing != null && existing.trim().equalsIgnoreCase(id));
-            if (!present) {
-                config.hiddenMods.add(id);
-            }
-        }
+        mergeStrings(config.hiddenMods, ScrubConfig.DEFAULT_HIDDEN_MODS, true);
     }
 
-    private static void mergeDefaultLiteralsV3(ScrubConfig config) {
+    private static void mergeDefaultLiterals(ScrubConfig config) {
         if (config.literal == null) {
             config.literal = new ArrayList<>();
         }
-        for (String value : ScrubConfig.DEFAULT_LITERALS_V3) {
-            boolean present = config.literal.stream()
-                .anyMatch(existing -> existing != null && existing.trim().equalsIgnoreCase(value));
+        mergeStrings(config.literal, ScrubConfig.DEFAULT_LITERALS_V3, true);
+        mergeStrings(config.literal, ScrubConfig.DEFAULT_LITERALS_V4, true);
+    }
+
+    private static void mergeDefaultRegexes(ScrubConfig config) {
+        if (config.regex == null) {
+            config.regex = new ArrayList<>();
+        }
+        mergeStrings(config.regex, ScrubConfig.DEFAULT_REGEXES, false);
+    }
+
+    private static void mergeStrings(List<String> target, List<String> defaults, boolean ignoreCase) {
+        for (String value : defaults) {
+            boolean present = target.stream()
+                .anyMatch(existing -> existing != null && (ignoreCase
+                    ? existing.trim().equalsIgnoreCase(value)
+                    : existing.trim().equals(value)));
             if (!present) {
-                config.literal.add(value);
+                target.add(value);
             }
         }
     }

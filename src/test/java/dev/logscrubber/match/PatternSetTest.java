@@ -68,6 +68,7 @@ class PatternSetTest {
     void hideSelfIsOffByDefault() {
         ScrubConfig config = new ScrubConfig();
         config.literal = List.of();
+        config.regex = List.of();
 
         PatternSet patterns = PatternSet.compile(config, null);
 

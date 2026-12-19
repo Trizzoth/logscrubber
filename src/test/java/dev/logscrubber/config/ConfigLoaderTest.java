@@ -39,7 +39,12 @@ class ConfigLoaderTest {
         assertTrue(config.hiddenMods.contains("opsec"));
         assertTrue(config.hiddenMods.contains("exploitpreventer"));
         assertTrue(config.hiddenMods.contains("ui_utils"));
+        assertTrue(config.hiddenMods.contains("minescript"));
+        assertTrue(config.hiddenMods.contains("donutah"));
+        assertTrue(config.literal.contains("Failed to load system font"));
+        assertTrue(config.regex.contains("Found \\d+ font families\\."));
         assertTrue(result.scrubber().matchesHiddenMod("OpSec v1.1.7.1 - Privacy protection for Minecraft"));
+        assertTrue(result.scrubber().matchesHiddenMod("Error loading class: net/minescript/common/Minescript"));
         assertTrue(result.scrubber().matchesHiddenMod("[OpSec] Loaded config - spoofAsVanilla: false"));
         PatternSet patterns = result.scrubber().patterns();
         assertTrue(patterns.matches("\t- meteor-client 1.21.11-82"));
@@ -237,7 +242,7 @@ class ConfigLoaderTest {
         Path dir = tmp.resolve("config");
         Files.createDirectories(dir);
         Files.writeString(dir.resolve(ConfigLoader.FILE_NAME),
-            "{\"configVersion\":3,\"hideSelf\":false,\"literal\":[],\"redactUserPaths\":true}");
+            "{\"configVersion\":4,\"hideSelf\":false,\"literal\":[],\"regex\":[],\"redactUserPaths\":true}");
 
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 
@@ -331,28 +336,53 @@ class ConfigLoaderTest {
         assertTrue(result.config().hiddenMods.contains("exploitpreventer"));
         assertTrue(result.config().hiddenMods.contains("streak-addon"));
         assertTrue(result.config().literal.contains("nether-pathfinder"));
+        assertTrue(result.config().literal.contains("Failed to load system font"));
         assertTrue(result.scrubber().matchesHiddenMod("OpSec v1.1.7.1"));
+        assertTrue(result.config().regex.contains("\\]: Saving$"));
     }
 
     @Test
-    void version2ConfigGetsV3DefaultsMergedOnce() throws Exception {
+    void version2ConfigGetsCurrentDefaultsMergedOnce() throws Exception {
         Path dir = tmp.resolve("config");
         Files.createDirectories(dir);
         Path file = dir.resolve(ConfigLoader.FILE_NAME);
         Files.writeString(file,
-            "{\"configVersion\":2,\"literal\":[\"Custom\"],\"hiddenMods\":[\"my-mod\"]}");
+            "{\"configVersion\":2,\"literal\":[\"Custom\"],\"regex\":[\"CustomRegex\"],\"hiddenMods\":[\"my-mod\"]}");
 
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 
-        assertEquals(3, result.config().configVersion);
+        assertEquals(4, result.config().configVersion);
         assertTrue(result.config().hiddenMods.contains("my-mod"));
         assertTrue(result.config().hiddenMods.contains("streak-addon"));
         assertTrue(result.config().hiddenMods.contains("exploit-addon-public"));
         assertTrue(result.config().hiddenMods.contains("glazed"));
+        assertTrue(result.config().hiddenMods.contains("minescript"));
+        assertTrue(result.config().hiddenMods.contains("donutah"));
         assertTrue(result.config().literal.contains("Custom"));
         assertTrue(result.config().literal.contains("nether-pathfinder"));
         assertTrue(result.config().literal.contains("PantsMod"));
         assertTrue(result.config().literal.contains("Reflections took"));
+        assertTrue(result.config().literal.contains("saving seeds..."));
+        assertTrue(result.config().regex.contains("CustomRegex"));
+        assertTrue(result.config().regex.contains("Latest version: \\S+ Current version: \\S+"));
+    }
+
+    @Test
+    void version3ConfigGetsV4DefaultsMergedOnce() throws Exception {
+        Path dir = tmp.resolve("config");
+        Files.createDirectories(dir);
+        Path file = dir.resolve(ConfigLoader.FILE_NAME);
+        Files.writeString(file,
+            "{\"configVersion\":3,\"literal\":[\"Custom\"],\"hiddenMods\":[\"my-mod\"],\"regex\":[]}");
+
+        ConfigLoader.LoadResult result = ConfigLoader.load(dir);
+
+        assertEquals(4, result.config().configVersion);
+        assertTrue(result.config().hiddenMods.contains("my-mod"));
+        assertTrue(result.config().hiddenMods.contains("minescript"));
+        assertTrue(result.config().hiddenMods.contains("donutah"));
+        assertTrue(result.config().literal.contains("Registering HUD text presets..."));
+        assertTrue(result.config().regex.stream().anyMatch(r -> r.contains("Loading$")));
     }
 
     @Test
@@ -362,7 +392,7 @@ class ConfigLoaderTest {
         Path file = dir.resolve(ConfigLoader.FILE_NAME);
         Files.writeString(file, """
             {
-              "configVersion": 3,
+              "configVersion": 4,
               "note": "keep me",
               "nested": {"a": 1},
               "enabled": true,
@@ -386,7 +416,7 @@ class ConfigLoaderTest {
         Path dir = tmp.resolve("config");
         Files.createDirectories(dir);
         Files.writeString(dir.resolve(ConfigLoader.FILE_NAME),
-            "{\"configVersion\":3,\"hideSelf\":false,\"hiddenMods\":[],\"literal\":[],\"regex\":[\"(\"]}");
+            "{\"configVersion\":4,\"hideSelf\":false,\"hiddenMods\":[],\"literal\":[],\"regex\":[\"(\"]}");
 
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 
