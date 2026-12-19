@@ -15,7 +15,11 @@ public final class ScrubConfig {
         "wurst", "Wurst Client", "net.wurstclient",
         "liquidbounce", "LiquidBounce", "net.ccbluex.liquidbounce",
         "bleachhack", "BleachHack", "org.bleachhack",
-        "thunderhack", "ThunderHack", "thunder.hack"));
+        "thunderhack", "ThunderHack", "thunder.hack",
+        "asteroid",
+        "boxclient", "Box Client",
+        "fireclient", "FireClient",
+        "optixclient", "Optix Client", "[Optix]"));
     public List<String> regex = new ArrayList<>();
 
     public static ScrubConfig defaults() {

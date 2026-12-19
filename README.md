@@ -11,7 +11,7 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 - **Live filter:** hooks the vanilla `File` Log4j appender at `preLaunch` and returns `DENY` for matching events before they reach `latest.log`. The console is left untouched.
 - **Clean shutdown:** on normal client exit, scrubs `logs/latest.log`, `logs/*.log.gz` and `logs/*.log`. Files are only rewritten when something actually changes.
 - **Hides LogScrubber itself by default:** `hideSelf` removes the `logscrubber` entry and mod count from Mod Menu (when Mod Menu is installed), the Fabric Loader startup mod-list lines, and LogScrubber's own log lines. No Mod Menu dependency; the compatibility hook is optional and safe when Mod Menu is absent.
-- **Simple config:** two flat lists, `literal` and `regex`, in `config/logscrubber.json`.
+- **Simple config:** two flat lists, `literal` and `regex`, in `config/logscrubber.json`. If Mod Menu is installed, LogScrubber also adds a settings screen with ON/OFF toggles for `enabled`, `caseInsensitive` and `hideSelf`.
 - **Safe by default:** excluded files are never touched, malformed config is never overwritten, and a corrupt `.log.gz` is skipped without stopping the rest.
 
 ## Install
@@ -22,6 +22,12 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 4. Edit the config and restart the game.
 
 LogScrubber is a normal Fabric mod, not a Meteor addon. It can be used with or without Meteor Client.
+
+### In-game settings (optional)
+
+With Mod Menu installed, open the mods list, select LogScrubber and open its settings to toggle `Mod enabled`, `Case insensitive` and `Hide LogScrubber`. Toggles save to `config/logscrubber.json` immediately and apply after restarting the game. Lists stay editable only in the JSON file. If the JSON is malformed, the screen shows an error instead of overwriting it.
+
+LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteorist, TrouserStreak/Baritone), Wurst, Asteroid, Box Client, FireClient, NiceWurst and Optix Client, and with Mod Menu installed and absent.
 
 ## Configuration
 
@@ -57,7 +63,15 @@ LogScrubber is a normal Fabric mod, not a Meteor addon. It can be used with or w
     "org.bleachhack",
     "thunderhack",
     "ThunderHack",
-    "thunder.hack"
+    "thunder.hack",
+    "asteroid",
+    "boxclient",
+    "Box Client",
+    "fireclient",
+    "FireClient",
+    "optixclient",
+    "Optix Client",
+    "[Optix]"
   ],
   "regex": []
 }
@@ -113,6 +127,13 @@ What this means in practice:
 - Line endings can be CRLF or LF depending on the writer; LogScrubber preserves the original endings of every line it keeps.
 - Out of scope and never modified by LogScrubber: `hs_err_pid*.log`, `debug.log`, `crash-reports/`, launcher logs and server logs.
 
+### If Minecraft crashes
+
+- In 1.21.11 an uncaught client crash logs the exception through Log4j (the live filter still applies to matching events), writes a report to `crash-reports/crash-YYYY-MM-DD_HH.MM.SS-client.txt`, prints the report to standard output/launcher console and exits with code `-1`. There is no in-game crash screen in this version.
+- Fabric API's `fabric-crash-report-info-v1` adds a `Fabric Mods` section to crash reports, and some clients (for example Meteor Client) add their own sections listing active modules.
+- The shutdown cleanup runs from `Minecraft.close()`, which is not called on a crash or forced kill. In that case startup mod-list lines stay in `latest.log` and older/rolled logs are not scrubbed.
+- LogScrubber does not edit `crash-reports/`, `hs_err_pid*.log`, `debug.log` or launcher logs, so crash reports can still show configured mod names. Delete them manually if needed.
+
 ### Log files at a glance
 
 | Path | What it is | LogScrubber behavior |
@@ -153,7 +174,7 @@ src/main/java/dev/logscrubber/
   match/                       compiled literal/regex pattern set
   log4j/                       File appender hook and DENY filter
   clean/                       log-event scrubber and file/gzip cleaner
-src/client/java/...            client entrypoint, Minecraft.close() mixin, optional Mod Menu mixin
+src/client/java/...            client entrypoint, Mod Menu settings screen + optional mixins/plugin
 src/main/resources/            fabric.mod.json and mod icon
 assets/                        logo.svg, logo.png, icon.svg, icon.png
 ```
