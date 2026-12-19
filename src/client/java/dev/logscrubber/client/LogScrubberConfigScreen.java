@@ -13,13 +13,11 @@ import dev.logscrubber.config.ScrubConfig;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class LogScrubberConfigScreen extends Screen {
-    private static final int COLUMN_WIDTH = 150;
-    private static final int GAP = 10;
-    private static final int BUTTON_HEIGHT = 20;
     private static final int ROW_STEP = 21;
 
     private final Screen parent;
@@ -28,7 +26,12 @@ public final class LogScrubberConfigScreen extends Screen {
     private String note;
     private String error;
     private String status;
-    private int statsY;
+    private int panelX;
+    private int panelY;
+    private int panelW;
+    private int panelH;
+    private int innerX;
+    private int innerW;
 
     public LogScrubberConfigScreen(Screen parent) {
         super(Component.literal("LogScrubber Settings"));
@@ -41,109 +44,147 @@ public final class LogScrubberConfigScreen extends Screen {
         ConfigLoader.LoadResult result = ConfigLoader.load(configDir);
         config = result.config();
         error = null;
-        int totalWidth = COLUMN_WIDTH * 2 + GAP;
-        int leftX = (width - totalWidth) / 2;
-        int rightX = leftX + COLUMN_WIDTH + GAP;
-        int startY = Math.max(36, height / 2 - 92);
+
+        panelW = Math.min(width - 12, 360);
+        panelH = Math.min(height - 6, 238);
+        panelX = (width - panelW) / 2;
+        panelY = (height - panelH) / 2;
+        innerX = panelX + 12;
+        innerW = panelW - 24;
+        int columnGap = 10;
+        int columnWidth = (innerW - columnGap) / 2;
+        int leftX = innerX;
+        int rightX = innerX + columnWidth + columnGap;
+        int startY = panelY + 46;
 
         if (config == null) {
             note = "Config file has errors; fix config/logscrubber.json";
         } else {
-            addToggle(leftX, startY, "Mod enabled: ", () -> config.enabled, () -> config.enabled = !config.enabled, false);
-            addToggle(leftX, startY + ROW_STEP, "Case insensitive: ", () -> config.caseInsensitive,
-                () -> config.caseInsensitive = !config.caseInsensitive, false);
-            addToggle(leftX, startY + ROW_STEP * 2, "Live filter: ", () -> config.liveFilter,
-                () -> config.liveFilter = !config.liveFilter, false);
-            addHideSelfToggle(leftX, startY + ROW_STEP * 3);
-            addToggle(leftX, startY + ROW_STEP * 4, "Crash reports: ", () -> config.scrubCrashReports,
-                () -> config.scrubCrashReports = !config.scrubCrashReports, false);
+            addToggle(leftX, startY, columnWidth, "Mod enabled: ", () -> config.enabled,
+                () -> config.enabled = !config.enabled, false, null);
+            addToggle(leftX, startY + ROW_STEP, columnWidth, "Case insensitive: ", () -> config.caseInsensitive,
+                () -> config.caseInsensitive = !config.caseInsensitive, false, null);
+            addToggle(leftX, startY + ROW_STEP * 2, columnWidth, "Live filter: ", () -> config.liveFilter,
+                () -> config.liveFilter = !config.liveFilter, true, "Drop and redact every line before it is written");
+            addToggle(leftX, startY + ROW_STEP * 3, columnWidth, "Hide self: ", () -> config.hideSelf,
+                () -> config.hideSelf = !config.hideSelf, true, "Hide LogScrubber from Mod Menu and logs");
+            addToggle(leftX, startY + ROW_STEP * 4, columnWidth, "Crash reports: ", () -> config.scrubCrashReports,
+                () -> config.scrubCrashReports = !config.scrubCrashReports, true,
+                "Scrub crash-reports/*.txt with the same rules");
 
-            addToggle(rightX, startY, "Redact user paths: ", () -> config.redactUserPaths,
-                () -> config.redactUserPaths = !config.redactUserPaths, true);
-            addToggle(rightX, startY + ROW_STEP, "Redact identity: ", () -> config.redactIdentity,
-                () -> config.redactIdentity = !config.redactIdentity, true);
-            addToggle(rightX, startY + ROW_STEP * 2, "Redact IPs/ports: ", () -> config.redactNetwork,
-                () -> config.redactNetwork = !config.redactNetwork, true);
-            addToggle(rightX, startY + ROW_STEP * 3, "Hide hardware: ", () -> config.hideHardware,
-                () -> config.hideHardware = !config.hideHardware, true);
-            addToggle(rightX, startY + ROW_STEP * 4, "Stats: ", () -> config.stats,
-                () -> config.stats = !config.stats, false);
+            addToggle(rightX, startY, columnWidth, "User paths: ", () -> config.redactUserPaths,
+                () -> config.redactUserPaths = !config.redactUserPaths, true, "Replace C:\\Users\\<name> with <user>");
+            addToggle(rightX, startY + ROW_STEP, columnWidth, "Identity: ", () -> config.redactIdentity,
+                () -> config.redactIdentity = !config.redactIdentity, true, "Hide nick, UUID and session names");
+            addToggle(rightX, startY + ROW_STEP * 2, columnWidth, "IPs/ports: ", () -> config.redactNetwork,
+                () -> config.redactNetwork = !config.redactNetwork, true,
+                "Hide URLs, APIs, IPs and local ports");
+            addToggle(rightX, startY + ROW_STEP * 3, columnWidth, "Hardware: ", () -> config.hideHardware,
+                () -> config.hideHardware = !config.hideHardware, true,
+                "Hide audio devices, GPU names, drivers and OpenGL info");
+            addToggle(rightX, startY + ROW_STEP * 4, columnWidth, "Stats: ", () -> config.stats,
+                () -> config.stats = !config.stats, true, "Count redacted lines per category");
 
-            int profileY = startY + ROW_STEP * 5 + 4;
-            addRenderableWidget(Button.builder(Component.literal(profileLabel("Daily profile", ScrubConfig.PROFILE_DAILY)),
-                b -> applyProfile(ScrubConfig.PROFILE_DAILY)).bounds(leftX, profileY, COLUMN_WIDTH, BUTTON_HEIGHT).build());
-            addRenderableWidget(Button.builder(Component.literal(profileLabel("Support profile", ScrubConfig.PROFILE_SUPPORT)),
-                b -> applyProfile(ScrubConfig.PROFILE_SUPPORT)).bounds(rightX, profileY, COLUMN_WIDTH, BUTTON_HEIGHT).build());
+            int profileY = panelY + 156;
+            int profileGap = 4;
+            int profileWidth = (innerW - profileGap * 3) / 4;
+            addProfileButton(innerX, profileY, profileWidth, "Default", ScrubConfig.PROFILE_DEFAULT,
+                "Reset toggles to default");
+            addProfileButton(innerX + (profileWidth + profileGap), profileY, profileWidth, "Daily",
+                ScrubConfig.PROFILE_DAILY, "Paths and identity/UUID only; keeps common data");
+            addProfileButton(innerX + (profileWidth + profileGap) * 2, profileY, profileWidth, "Privacy",
+                ScrubConfig.PROFILE_PRIVACY, "All redactions + crash report scrubbing");
+            addProfileButton(innerX + (profileWidth + profileGap) * 3, profileY, profileWidth, "Ghost",
+                ScrubConfig.PROFILE_GHOST, "Cheat/stealth mode: Privacy + hide LogScrubber (restart)");
 
-            int actionY = profileY + BUTTON_HEIGHT + 6;
-            int actionWidth = (totalWidth - GAP) / 3;
-            addRenderableWidget(Button.builder(Component.literal("Preview"), b -> openPreview())
-                .bounds(leftX, actionY, actionWidth, BUTTON_HEIGHT).build());
-            addRenderableWidget(Button.builder(Component.literal("Export clean log"), b -> exportCleanLog())
-                .bounds(leftX + actionWidth + GAP / 2, actionY, actionWidth, BUTTON_HEIGHT).build());
-            addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-                .bounds(leftX + (actionWidth + GAP / 2) * 2, actionY, actionWidth, BUTTON_HEIGHT).build());
-            statsY = Math.min(actionY + 26, height - 27);
+            int actionY = panelY + 181;
+            int actionGap = 4;
+            int actionWidth = (innerW - actionGap * 3) / 4;
+            Button preview = Button.builder(LogScrubberUi.colored("Preview", LogScrubberUi.TEXT), b -> openPreview())
+                .bounds(innerX, actionY, actionWidth, 20)
+                .tooltip(Tooltip.create(Component.literal("See which lines would be dropped or redacted")))
+                .build();
+            addRenderableWidget(preview);
+            Button export = Button.builder(LogScrubberUi.colored("Export", LogScrubberUi.TEXT), b -> exportCleanLog())
+                .bounds(innerX + (actionWidth + actionGap), actionY, actionWidth, 20)
+                .tooltip(Tooltip.create(Component.literal("Write a fully filtered copy to logs/latest-clean.log")))
+                .build();
+            addRenderableWidget(export);
+            int hiddenCount = config.hiddenMods == null ? 0 : config.hiddenMods.size();
+            Button mods = Button.builder(LogScrubberUi.colored("Mods (" + hiddenCount + ")", LogScrubberUi.TEXT),
+                    b -> openMods())
+                .bounds(innerX + (actionWidth + actionGap) * 2, actionY, actionWidth, 20)
+                .tooltip(Tooltip.create(Component.literal("Choose mods to hide from logs")))
+                .build();
+            addRenderableWidget(mods);
+            addRenderableWidget(Button.builder(LogScrubberUi.colored("Done", LogScrubberUi.TEXT), b -> onClose())
+                .bounds(innerX + (actionWidth + actionGap) * 3, actionY, actionWidth, 20).build());
         }
 
         if (config == null) {
-            addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-                .bounds((width - COLUMN_WIDTH * 2) / 2, height - 40, COLUMN_WIDTH * 2, BUTTON_HEIGHT).build());
+            addRenderableWidget(Button.builder(LogScrubberUi.colored("Done", LogScrubberUi.TEXT), b -> onClose())
+                .bounds((width - 160) / 2, panelY + panelH - 34, 160, 20).build());
         }
     }
 
-    private void addHideSelfToggle(int x, int y) {
-        Button button = Button.builder(Component.empty(), b -> {
-            boolean previous = config.hideSelf;
-            config.hideSelf = !previous;
-            if (save()) {
-                b.setMessage(label("Hide LogScrubber: ", config.hideSelf));
-                if (config.hideSelf && minecraft != null) {
-                    minecraft.setScreen(new LogScrubberInfoScreen(this));
-                }
-            } else {
-                config.hideSelf = previous;
-            }
-        }).bounds(x, y, COLUMN_WIDTH, BUTTON_HEIGHT).build();
-        button.setMessage(label("Hide LogScrubber: ", config.hideSelf));
+    private void addProfileButton(int x, int y, int width, String label, String profile, String tooltip) {
+        boolean active = config != null && profile.equals(config.profile);
+        Button button = Button.builder(LogScrubberUi.profile(label, active), b -> applyProfile(profile))
+            .bounds(x, y, width, 20)
+            .tooltip(Tooltip.create(Component.literal(tooltip)))
+            .build();
         addRenderableWidget(button);
     }
 
-    private void addToggle(int x, int y, String label, BooleanSupplier getter, Runnable toggle, boolean redaction) {
-        Button button = Button.builder(Component.empty(), b -> {
-            if (redaction) {
+    private void addToggle(int x, int y, int width, String label, BooleanSupplier getter, Runnable toggle,
+                           boolean profileControlled, String tooltipText) {
+        Button.Builder builder = Button.builder(LogScrubberUi.toggle(label, getter.getAsBoolean()), b -> {
+            if (profileControlled) {
                 config.profile = ScrubConfig.PROFILE_CUSTOM;
             }
+            boolean wasHideSelf = config.hideSelf;
             toggle.run();
             if (save()) {
-                b.setMessage(label(label, getter.getAsBoolean()));
-                if (redaction) {
-                    refreshProfileButtons();
+                b.setMessage(LogScrubberUi.toggle(label, getter.getAsBoolean()));
+                if (profileControlled) {
+                    if (config.hideSelf && !wasHideSelf && minecraft != null) {
+                        minecraft.setScreen(new LogScrubberInfoScreen(this));
+                    } else {
+                        status = "Config saved";
+                        rebuildWidgets();
+                    }
                 }
             } else {
                 toggle.run();
             }
-        }).bounds(x, y, COLUMN_WIDTH, BUTTON_HEIGHT).build();
-        button.setMessage(label(label, getter.getAsBoolean()));
-        addRenderableWidget(button);
-    }
-
-    private void refreshProfileButtons() {
-        status = "Config saved";
-        rebuildWidgets();
+        }).bounds(x, y, width, 20);
+        if (tooltipText != null) {
+            builder.tooltip(Tooltip.create(Component.literal(tooltipText)));
+        }
+        addRenderableWidget(builder.build());
     }
 
     private void applyProfile(String profile) {
         config.useProfile(profile);
         if (save()) {
             status = "Profile applied: " + config.profile + " (restart to apply)";
+            error = null;
             rebuildWidgets();
+            if (config.hideSelf && minecraft != null) {
+                minecraft.setScreen(new LogScrubberInfoScreen(this));
+            }
         }
     }
 
     private void openPreview() {
         if (minecraft != null) {
             minecraft.setScreen(new LogScrubberPreviewScreen(this));
+        }
+    }
+
+    private void openMods() {
+        if (minecraft != null) {
+            minecraft.setScreen(new LogScrubberModsScreen(this));
         }
     }
 
@@ -159,20 +200,12 @@ public final class LogScrubberConfigScreen extends Screen {
             Path gameDir = FabricLoader.getInstance().getGameDir();
             LogCleaner.ExportResult result = LogCleaner.exportCleanLog(gameDir, scrubber);
             error = null;
-            status = "Exported logs/latest-clean.log (removed " + result.removedLines()
+            status = "Exported latest-clean.log (removed " + result.removedLines()
                 + ", redacted " + result.redactedLines() + ")";
         } catch (IOException e) {
             status = null;
             error = "Export failed: " + e.getMessage();
         }
-    }
-
-    private String profileLabel(String base, String profile) {
-        return base + (config != null && profile.equals(config.profile) ? " *" : "");
-    }
-
-    private static Component label(String label, boolean value) {
-        return Component.literal(label + (value ? "ON" : "OFF"));
     }
 
     private boolean save() {
@@ -187,40 +220,51 @@ public final class LogScrubberConfigScreen extends Screen {
     }
 
     @Override
+    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+        if (panelW > 0) {
+            LogScrubberUi.panel(guiGraphics, panelX, panelY, panelW, panelH);
+        }
+    }
+
+    @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.drawCenteredString(font, title, width / 2, 12, 0xFFFFFF);
+        guiGraphics.drawCenteredString(font, LogScrubberUi.bold("LogScrubber Settings", LogScrubberUi.TEXT),
+            width / 2, panelY + 7, 0xFFFFFF);
         if (config == null) {
-            if (note != null) {
-                guiGraphics.drawCenteredString(font, note, width / 2, 24, 0xFF5555);
-            }
+            LogScrubberUi.centered(guiGraphics, font, note == null ? "Config error" : note, width / 2,
+                panelY + 64, LogScrubberUi.BAD, innerW);
             return;
         }
-        if (!config.hideSelf) {
-            guiGraphics.drawCenteredString(font,
-                "hideSelf is OFF: turn it ON to hide LogScrubber", width / 2, 24, 0xFFAA00);
-        } else {
-            guiGraphics.drawCenteredString(font,
-                "Changes apply after restarting Minecraft", width / 2, 24, 0xAAAAAA);
-        }
-        if (config.stats) {
-            guiGraphics.drawCenteredString(font, statsLine(LogScrubberMod.stats()), width / 2, statsY, 0xAAAAAA);
-        } else {
-            guiGraphics.drawCenteredString(font, "Stats: OFF", width / 2, statsY, 0xAAAAAA);
-        }
+        String notice = config.hideSelf
+            ? "Changes apply after restarting Minecraft"
+            : "Hide self is OFF: turn it ON to hide LogScrubber";
+        int noticeColor = config.hideSelf ? LogScrubberUi.MUTED : LogScrubberUi.WARN;
+        LogScrubberUi.centered(guiGraphics, font, notice, width / 2, panelY + 19, noticeColor, innerW);
+
+        int columnGap = 10;
+        int columnWidth = (innerW - columnGap) / 2;
+        int leftX = innerX;
+        int rightX = innerX + columnWidth + columnGap;
+        LogScrubberUi.section(guiGraphics, font, "GENERAL", leftX, panelY + 32, columnWidth);
+        LogScrubberUi.section(guiGraphics, font, "PRIVACY & REDACTION", rightX, panelY + 32, columnWidth);
+
+        String stats = config.stats ? statsLine(LogScrubberMod.stats()) : "Stats: OFF";
+        LogScrubberUi.centered(guiGraphics, font, stats, width / 2, panelY + 207, LogScrubberUi.MUTED, innerW);
         if (error != null) {
-            guiGraphics.drawCenteredString(font, error, width / 2, height - 14, 0xFF5555);
+            LogScrubberUi.centered(guiGraphics, font, error, width / 2, panelY + 220, LogScrubberUi.BAD, innerW);
         } else if (status != null) {
-            guiGraphics.drawCenteredString(font, status, width / 2, height - 14, 0x55FF55);
+            LogScrubberUi.centered(guiGraphics, font, status, width / 2, panelY + 220, LogScrubberUi.GOOD, innerW);
         }
     }
 
     static String statsLine(ScrubStats stats) {
-        return "Stats: drop " + stats.get(ScrubStats.Category.DROPPED)
-            + " | path " + stats.get(ScrubStats.Category.PATHS)
-            + " | id " + stats.get(ScrubStats.Category.IDENTITY)
-            + " | net " + stats.get(ScrubStats.Category.NETWORK)
-            + " | hw " + stats.get(ScrubStats.Category.HARDWARE);
+        return "Stats  drop " + stats.get(ScrubStats.Category.DROPPED)
+            + "  path " + stats.get(ScrubStats.Category.PATHS)
+            + "  id " + stats.get(ScrubStats.Category.IDENTITY)
+            + "  net " + stats.get(ScrubStats.Category.NETWORK)
+            + "  hw " + stats.get(ScrubStats.Category.HARDWARE);
     }
 
     @Override

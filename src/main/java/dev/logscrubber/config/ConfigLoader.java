@@ -23,7 +23,7 @@ public final class ConfigLoader {
     private static final Set<String> KNOWN_FIELDS = Set.of(
         "enabled", "caseInsensitive", "hideSelf", "liveFilter",
         "redactUserPaths", "redactIdentity", "redactNetwork", "hideHardware",
-        "scrubCrashReports", "stats", "profile", "whitelist", "literal", "regex");
+        "scrubCrashReports", "stats", "profile", "whitelist", "hiddenMods", "literal", "regex");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     private ConfigLoader() {

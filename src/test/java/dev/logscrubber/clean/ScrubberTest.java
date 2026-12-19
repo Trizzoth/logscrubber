@@ -223,4 +223,40 @@ class ScrubberTest {
         assertTrue(lines.get(1).original().contains("ExampleUser"));
         assertTrue(lines.get(1).scrubbed().contains("<user>"));
     }
+
+    @Test
+    void hiddenModsDropSelectedModLinesEvenWhenWhitelisted() {
+        ScrubConfig config = base();
+        config.hiddenMods = List.of("opsec", "fabric-api");
+        config.whitelist = List.of("Reference map .* could not be read");
+        config.literal = List.of("Meteor");
+        config.redactUserPaths = true;
+        Scrubber scrubber = compile(config);
+        ScrubStats stats = new ScrubStats();
+
+        assertTrue(scrubber.matchesHiddenMod("[OpSec] Loaded config"));
+        assertTrue(scrubber.matchesHiddenMod("\t- fabric-api 0.141.4"));
+        assertFalse(scrubber.matchesHiddenMod("\t- sodium 0.8.14"));
+
+        String text = "[12:00:00] [main/INFO]: keep\n"
+            + "[12:00:01] [Render thread/INFO]: [OpSec] Loaded config - spoofAsVanilla: false\n"
+            + "[12:00:02] [main/INFO]: Reference map 'x.refmap.json' could not be read from opsec\n"
+            + "[12:00:03] [main/WARN]: Fabric API loaded\n"
+            + "[12:00:04] [main/INFO]: path C:\\Users\\ExampleUser\\x\n";
+        Scrubber.Result result = scrubber.scrub(text, stats);
+
+        assertTrue(result.changed());
+        assertEquals(3, result.removedLines());
+        assertFalse(result.text().contains("OpSec"));
+        assertFalse(result.text().contains("Fabric API"));
+        assertFalse(result.text().contains("opsec"));
+        assertTrue(result.text().contains("keep"));
+        assertTrue(result.text().contains("C:\\Users\\<user>\\x"));
+        assertEquals(3, stats.get(ScrubStats.Category.DROPPED));
+        assertEquals(1, stats.get(ScrubStats.Category.PATHS));
+
+        List<Scrubber.PreviewLine> preview = scrubber.preview(text, 10);
+        assertEquals(4, preview.size());
+        assertTrue(preview.stream().anyMatch(line -> line.dropped() && line.original().contains("OpSec")));
+    }
 }

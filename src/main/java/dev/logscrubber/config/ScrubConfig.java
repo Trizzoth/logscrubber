@@ -7,8 +7,10 @@ import java.util.function.Consumer;
 
 public final class ScrubConfig {
     public static final String PROFILE_CUSTOM = "custom";
+    public static final String PROFILE_DEFAULT = "default";
     public static final String PROFILE_DAILY = "daily";
-    public static final String PROFILE_SUPPORT = "support";
+    public static final String PROFILE_PRIVACY = "privacy";
+    public static final String PROFILE_GHOST = "ghost";
 
     public boolean enabled = true;
     public boolean caseInsensitive = true;
@@ -23,6 +25,7 @@ public final class ScrubConfig {
     public String profile = PROFILE_CUSTOM;
     public List<String> whitelist = new ArrayList<>(List.of(
         "Reference map .* could not be read"));
+    public List<String> hiddenMods = new ArrayList<>();
     public List<String> literal = new ArrayList<>(List.of(
         "meteor-client", "ClientCheats", "Meteor", "clientcheats",
         "meteorplus", "Meteor+", "meteor-rejects", "Meteor Rejects", "meteorist",
@@ -46,23 +49,49 @@ public final class ScrubConfig {
         return redactUserPaths || redactIdentity || redactNetwork || hideHardware;
     }
 
+    private void resetToggles() {
+        hideSelf = false;
+        liveFilter = true;
+        redactUserPaths = false;
+        redactIdentity = false;
+        redactNetwork = false;
+        hideHardware = false;
+        scrubCrashReports = false;
+        stats = true;
+    }
+
     public void applyProfile(Consumer<String> warnings) {
         String name = profile == null ? PROFILE_CUSTOM : profile.trim().toLowerCase(Locale.ROOT);
         switch (name) {
             case PROFILE_CUSTOM -> profile = PROFILE_CUSTOM;
+            case PROFILE_DEFAULT -> {
+                profile = PROFILE_DEFAULT;
+                resetToggles();
+            }
             case PROFILE_DAILY -> {
                 profile = PROFILE_DAILY;
+                resetToggles();
                 redactUserPaths = true;
                 redactIdentity = true;
-                redactNetwork = false;
-                hideHardware = false;
             }
-            case PROFILE_SUPPORT -> {
-                profile = PROFILE_SUPPORT;
+            case PROFILE_PRIVACY, "support" -> {
+                profile = PROFILE_PRIVACY;
+                resetToggles();
                 redactUserPaths = true;
                 redactIdentity = true;
                 redactNetwork = true;
                 hideHardware = true;
+                scrubCrashReports = true;
+            }
+            case PROFILE_GHOST -> {
+                profile = PROFILE_GHOST;
+                resetToggles();
+                hideSelf = true;
+                redactUserPaths = true;
+                redactIdentity = true;
+                redactNetwork = true;
+                hideHardware = true;
+                scrubCrashReports = true;
             }
             default -> {
                 if (warnings != null) {

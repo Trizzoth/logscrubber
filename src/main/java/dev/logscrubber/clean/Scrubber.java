@@ -69,16 +69,19 @@ public final class Scrubber {
 
     private final PatternSet dropPatterns;
     private final PatternSet whitelist;
+    private final List<Pattern> hiddenModPatterns;
     private final boolean hideSelf;
     private final boolean redactUserPaths;
     private final boolean redactIdentity;
     private final boolean redactNetwork;
     private final boolean hideHardware;
 
-    private Scrubber(PatternSet dropPatterns, PatternSet whitelist, boolean hideSelf, boolean redactUserPaths,
-                     boolean redactIdentity, boolean redactNetwork, boolean hideHardware) {
+    private Scrubber(PatternSet dropPatterns, PatternSet whitelist, List<Pattern> hiddenModPatterns,
+                     boolean hideSelf, boolean redactUserPaths, boolean redactIdentity, boolean redactNetwork,
+                     boolean hideHardware) {
         this.dropPatterns = dropPatterns == null ? PatternSet.empty() : dropPatterns;
         this.whitelist = whitelist == null ? PatternSet.empty() : whitelist;
+        this.hiddenModPatterns = hiddenModPatterns == null ? List.of() : List.copyOf(hiddenModPatterns);
         this.hideSelf = hideSelf;
         this.redactUserPaths = redactUserPaths;
         this.redactIdentity = redactIdentity;
@@ -87,11 +90,11 @@ public final class Scrubber {
     }
 
     public static Scrubber empty() {
-        return new Scrubber(PatternSet.empty(), PatternSet.empty(), false, false, false, false, false);
+        return new Scrubber(PatternSet.empty(), PatternSet.empty(), List.of(), false, false, false, false, false);
     }
 
     public static Scrubber dropOnly(PatternSet patterns) {
-        return new Scrubber(patterns, PatternSet.empty(), false, false, false, false, false);
+        return new Scrubber(patterns, PatternSet.empty(), List.of(), false, false, false, false, false);
     }
 
     public static Scrubber compile(ScrubConfig config, Consumer<String> warnings) {
@@ -100,8 +103,57 @@ public final class Scrubber {
         }
         PatternSet drops = PatternSet.compile(config, warnings);
         PatternSet whitelist = PatternSet.compileWhitelist(config, warnings);
-        return new Scrubber(drops, whitelist, config.hideSelf, config.redactUserPaths, config.redactIdentity,
-            config.redactNetwork, config.hideHardware);
+        return new Scrubber(drops, whitelist, compileHiddenMods(config, warnings), config.hideSelf,
+            config.redactUserPaths, config.redactIdentity, config.redactNetwork, config.hideHardware);
+    }
+
+    private static List<Pattern> compileHiddenMods(ScrubConfig config, Consumer<String> warnings) {
+        if (config.hiddenMods == null || config.hiddenMods.isEmpty()) {
+            return List.of();
+        }
+        List<Pattern> compiled = new ArrayList<>();
+        int flags = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+        for (String raw : config.hiddenMods) {
+            if (raw == null || raw.trim().isEmpty()) {
+                if (warnings != null) {
+                    warnings.accept("hiddenMods: empty mod id skipped");
+                }
+                continue;
+            }
+            String[] parts = raw.trim().split("[-_\\s]+");
+            StringBuilder regex = new StringBuilder();
+            for (String part : parts) {
+                if (part.isEmpty()) {
+                    continue;
+                }
+                if (regex.length() > 0) {
+                    regex.append("[-_\\s]*");
+                }
+                regex.append(Pattern.quote(part));
+            }
+            if (regex.length() > 0) {
+                try {
+                    compiled.add(Pattern.compile(regex.toString(), flags));
+                } catch (RuntimeException e) {
+                    if (warnings != null) {
+                        warnings.accept("hiddenMods: invalid mod id '" + raw + "' skipped");
+                    }
+                }
+            }
+        }
+        return compiled;
+    }
+
+    public boolean matchesHiddenMod(String text) {
+        if (text == null || text.isEmpty() || hiddenModPatterns.isEmpty()) {
+            return false;
+        }
+        for (Pattern pattern : hiddenModPatterns) {
+            if (pattern.matcher(text).find()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public PatternSet patterns() {
@@ -117,7 +169,7 @@ public final class Scrubber {
     }
 
     public boolean isEmpty() {
-        return !hasDropPatterns() && !hasRedaction();
+        return !hasDropPatterns() && !hasRedaction() && hiddenModPatterns.isEmpty();
     }
 
     public record Result(String text, boolean changed, int removedLines, int redactedLines) {
@@ -128,6 +180,9 @@ public final class Scrubber {
 
     private boolean shouldDropLine(String line) {
         if (hideSelf && SELF.matcher(line).find()) {
+            return true;
+        }
+        if (matchesHiddenMod(line)) {
             return true;
         }
         if (whitelist.matches(line)) {

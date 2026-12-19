@@ -1,0 +1,65 @@
+package dev.logscrubber.client;
+
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+
+final class LogScrubberUi {
+    static final int PANEL_BG = 0xE8121220;
+    static final int BORDER = 0xFF2C2C42;
+    static final int ACCENT = 0xFF35D0BA;
+    static final int ACCENT_DIM = 0x6635D0BA;
+    static final int TEXT = 0xFFE9E9F2;
+    static final int MUTED = 0xFF9BA0B4;
+    static final int GOOD = 0xFF5BE38A;
+    static final int WARN = 0xFFFFC857;
+    static final int BAD = 0xFFFF6B6B;
+    static final int ROW_ALT = 0x10FFFFFF;
+    static final int ROW_HIDDEN = 0x22FF6B6B;
+
+    private LogScrubberUi() {
+    }
+
+    static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
+        graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, BORDER);
+        graphics.fill(x, y, x + width, y + height, PANEL_BG);
+        graphics.fill(x, y, x + width, y + 2, ACCENT);
+    }
+
+    static Component bold(String text, int color) {
+        return Component.literal(text).withStyle(style -> style.withColor(color).withBold(true));
+    }
+
+    static Component colored(String text, int color) {
+        return Component.literal(text).withStyle(style -> style.withColor(color));
+    }
+
+    static Component toggle(String label, boolean on) {
+        return Component.literal(label).withStyle(style -> style.withColor(TEXT))
+            .append(Component.literal(on ? "ON" : "OFF")
+                .withStyle(style -> style.withColor(on ? GOOD : MUTED).withBold(true)));
+    }
+
+    static Component profile(String label, boolean active) {
+        return Component.literal(label).withStyle(style -> style.withColor(active ? ACCENT : TEXT).withBold(active));
+    }
+
+    static void section(GuiGraphics graphics, Font font, String label, int x, int y, int width) {
+        graphics.drawString(font, label, x, y, ACCENT);
+        graphics.fill(x, y + 10, x + width, y + 11, ACCENT_DIM);
+    }
+
+    static String truncate(Font font, String text, int maxWidth) {
+        if (text == null) {
+            return "";
+        }
+        if (font.width(text) <= maxWidth) {
+            return text;
+        }
+        return font.plainSubstrByWidth(text, Math.max(0, maxWidth - 6)) + "...";
+    }
+
+    static void centered(GuiGraphics graphics, Font font, String text, int centerX, int y, int color, int maxWidth) {
+        graphics.drawCenteredString(font, truncate(font, text, maxWidth), centerX, y, color);
+    }
+}

@@ -35,6 +35,7 @@ class ConfigLoaderTest {
         assertTrue(config.stats);
         assertEquals(ScrubConfig.PROFILE_CUSTOM, config.profile);
         assertTrue(config.whitelist.size() == 1);
+        assertTrue(config.hiddenMods.isEmpty());
         PatternSet patterns = result.patterns();
         assertTrue(patterns.matches("\t- meteor-client 1.21.11-82"));
         assertTrue(patterns.matches("[Meteor+] Loaded items"));
@@ -178,12 +179,39 @@ class ConfigLoaderTest {
         Scrubber scrubber = daily.scrubber();
         assertTrue(scrubber.preview("C:\\Users\\ExampleUser\\AppData", 5).get(0).scrubbed().contains("<user>"));
 
+        assertFalse(daily.config().scrubCrashReports);
+        assertFalse(daily.config().hideSelf);
+
+        Files.writeString(file, "{\"profile\":\"privacy\",\"literal\":[\"Meteor\"]}");
+        ConfigLoader.LoadResult privacy = ConfigLoader.load(dir);
+        assertEquals(ScrubConfig.PROFILE_PRIVACY, privacy.config().profile);
+        assertTrue(privacy.config().redactUserPaths);
+        assertTrue(privacy.config().redactIdentity);
+        assertTrue(privacy.config().redactNetwork);
+        assertTrue(privacy.config().hideHardware);
+        assertTrue(privacy.config().scrubCrashReports);
+        assertFalse(privacy.config().hideSelf);
+
         Files.writeString(file, "{\"profile\":\"support\",\"literal\":[\"Meteor\"]}");
-        ConfigLoader.LoadResult support = ConfigLoader.load(dir);
-        assertTrue(support.config().redactUserPaths);
-        assertTrue(support.config().redactIdentity);
-        assertTrue(support.config().redactNetwork);
-        assertTrue(support.config().hideHardware);
+        ConfigLoader.LoadResult legacy = ConfigLoader.load(dir);
+        assertEquals(ScrubConfig.PROFILE_PRIVACY, legacy.config().profile);
+        assertTrue(legacy.config().redactNetwork);
+
+        Files.writeString(file, "{\"profile\":\"ghost\",\"literal\":[\"Meteor\"]}");
+        ConfigLoader.LoadResult ghost = ConfigLoader.load(dir);
+        assertEquals(ScrubConfig.PROFILE_GHOST, ghost.config().profile);
+        assertTrue(ghost.config().hideSelf);
+        assertTrue(ghost.config().redactUserPaths);
+        assertTrue(ghost.config().redactNetwork);
+        assertTrue(ghost.config().scrubCrashReports);
+
+        Files.writeString(file, "{\"profile\":\"default\",\"literal\":[\"Meteor\"],\"redactNetwork\":true,\"hideSelf\":true}");
+        ConfigLoader.LoadResult defaults = ConfigLoader.load(dir);
+        assertEquals(ScrubConfig.PROFILE_DEFAULT, defaults.config().profile);
+        assertFalse(defaults.config().redactNetwork);
+        assertFalse(defaults.config().hideSelf);
+        assertTrue(defaults.config().liveFilter);
+        assertFalse(defaults.config().scrubCrashReports);
 
         Files.writeString(file, "{\"profile\":\"weird\",\"literal\":[\"Meteor\"]}");
         ConfigLoader.LoadResult unknown = ConfigLoader.load(dir);
@@ -205,6 +233,25 @@ class ConfigLoaderTest {
         assertTrue(result.active());
         assertTrue(result.patterns().isEmpty());
         assertTrue(result.scrubber().hasRedaction());
+    }
+
+    @Test
+    void hiddenModsAloneActivateAndDropSelectedModLines() throws Exception {
+        Path dir = tmp.resolve("config");
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve(ConfigLoader.FILE_NAME),
+            "{\"hideSelf\":false,\"literal\":[],\"hiddenMods\":[\"opsec\",\"fabric-api\"]}");
+
+        ConfigLoader.LoadResult result = ConfigLoader.load(dir);
+
+        assertTrue(result.active());
+        assertTrue(result.scrubber().matchesHiddenMod("[OpSec] Loaded config"));
+        assertTrue(result.scrubber().matchesHiddenMod("\t- opsec 1.1.7.1"));
+        assertTrue(result.scrubber().matchesHiddenMod("Fabric API loaded"));
+        assertTrue(result.scrubber().matchesHiddenMod("\t- fabric-api 0.141.4"));
+        assertFalse(result.scrubber().matchesHiddenMod("\t- sodium 0.8.14"));
+        assertTrue(result.scrubber().matchesDropRecord("[Render thread/INFO]: [OpSec] Loaded config"));
+        assertFalse(result.scrubber().matchesDropRecord("[Render thread/INFO]: sodium loaded"));
     }
 
     @Test
