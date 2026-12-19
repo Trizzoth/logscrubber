@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" alt="LogScrubber logo" width="320"></p>
+
 # LogScrubber
 
 Client-side Fabric mod for Minecraft 1.21.11 (Java 21). It removes configured strings from `logs/latest.log` in real time and scrubs old logs on normal shutdown.

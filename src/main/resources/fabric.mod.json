@@ -11,6 +11,7 @@
     "sources": "https://github.com/Trizzoth/logscrubber"
   },
   "license": "MIT",
+  "icon": "assets/logscrubber/icon.png",
   "environment": "client",
   "entrypoints": {
     "preLaunch": [
