@@ -19,6 +19,9 @@
     ],
     "client": [
       "dev.logscrubber.client.LogScrubberClient"
+    ],
+    "modmenu": [
+      "dev.logscrubber.client.ModMenuIntegration"
     ]
   },
   "mixins": [

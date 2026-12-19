@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,6 +28,10 @@ class ConfigLoaderTest {
         assertTrue(patterns.matches("[Meteor+] Loaded items"));
         assertTrue(patterns.matches("[Wurst] enabled"));
         assertTrue(patterns.matches("[LogScrubber] hidden by default"));
+        assertTrue(patterns.matches("Initializing Asteroid"));
+        assertTrue(patterns.matches("Box Client inicializado."));
+        assertTrue(patterns.matches("from mod fireclient"));
+        assertTrue(patterns.matches("[Optix] Vulkan initialized"));
         assertFalse(patterns.matches("[12:00:00] [main/INFO]: [Minecraft] Loaded"));
     }
 
@@ -124,6 +129,23 @@ class ConfigLoaderTest {
         assertFalse(result.active());
         assertTrue(result.warnings().stream().anyMatch(w -> w.contains("must be a JSON object")));
         assertEquals("[\"Meteor\"]", Files.readString(file));
+    }
+
+    @Test
+    void saveRoundTrips() throws Exception {
+        Path dir = tmp.resolve("config");
+        ScrubConfig config = ScrubConfig.defaults();
+        config.hideSelf = false;
+        config.caseInsensitive = false;
+        config.literal = List.of("Meteor");
+
+        ConfigLoader.save(dir, config);
+        ConfigLoader.LoadResult result = ConfigLoader.load(dir);
+
+        assertTrue(result.active());
+        assertFalse(result.patterns().matches("logscrubber"));
+        assertTrue(result.patterns().matches("Meteor"));
+        assertFalse(result.patterns().matches("meteor"));
     }
 
     @Test

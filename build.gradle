@@ -11,6 +11,7 @@ base {
 
 repositories {
     mavenCentral()
+    maven { url = "https://maven.terraformersmc.com/releases/" }
 }
 
 loom {
@@ -28,6 +29,7 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modCompileOnly "com.terraformersmc:modmenu:17.0.1-beta.1"
 
     testImplementation platform("org.junit:junit-bom:5.11.4")
     testImplementation "org.junit.jupiter:junit-jupiter"

@@ -31,6 +31,11 @@ public final class ConfigLoader {
         }
     }
 
+    public static void save(Path configDir, ScrubConfig config) throws IOException {
+        Files.createDirectories(configDir);
+        Files.writeString(configDir.resolve(FILE_NAME), GSON.toJson(config) + System.lineSeparator(), StandardCharsets.UTF_8);
+    }
+
     public static LoadResult load(Path configDir) {
         List<String> warnings = new ArrayList<>();
         Path file = configDir.resolve(FILE_NAME);
