@@ -12,9 +12,10 @@ import dev.logscrubber.config.ScrubConfig;
 class PatternSetTest {
     private static PatternSet compile(boolean regex, boolean caseInsensitive, String... patterns) {
         ScrubConfig config = new ScrubConfig();
-        config.regex = regex;
+        config.hideSelf = false;
         config.caseInsensitive = caseInsensitive;
-        config.sources = List.of(ScrubConfig.Source.of("test", List.of(patterns)));
+        config.literal = regex ? List.of() : List.of(patterns);
+        config.regex = regex ? List.of(patterns) : List.of();
         return PatternSet.compile(config, null);
     }
 
@@ -45,5 +46,20 @@ class PatternSetTest {
         assertFalse(patterns.matches("meteor"));
         assertFalse(patterns.matches("meteor-plus"));
         assertFalse(patterns.matches("x exact"));
+    }
+
+    @Test
+    void hideSelfAlwaysMatchesLogScrubberInAnyCase() {
+        ScrubConfig config = new ScrubConfig();
+        config.caseInsensitive = false;
+        config.literal = List.of();
+        config.regex = List.of();
+
+        PatternSet patterns = PatternSet.compile(config, null);
+
+        assertFalse(patterns.isEmpty());
+        assertTrue(patterns.matches("\t- logscrubber 1.0.0"));
+        assertTrue(patterns.matches("[LogScrubber] warning"));
+        assertFalse(patterns.matches("[Meteor] warning"));
     }
 }

@@ -19,12 +19,14 @@ class ConfigLoaderTest {
     @Test
     void createsDefaultsWhenMissing() {
         ConfigLoader.LoadResult result = ConfigLoader.load(tmp.resolve("config"));
+
         assertTrue(result.active());
         assertTrue(Files.exists(tmp.resolve("config").resolve(ConfigLoader.FILE_NAME)));
         PatternSet patterns = result.patterns();
         assertTrue(patterns.matches("\t- meteor-client 1.21.11-82"));
         assertTrue(patterns.matches("[Meteor+] Loaded items"));
         assertTrue(patterns.matches("[Wurst] enabled"));
+        assertTrue(patterns.matches("[LogScrubber] hidden by default"));
         assertFalse(patterns.matches("[12:00:00] [main/INFO]: [Minecraft] Loaded"));
     }
 
@@ -52,24 +54,20 @@ class ConfigLoaderTest {
         Files.writeString(file, "");
         assertFalse(ConfigLoader.load(dir).active());
 
-        Files.writeString(file, "{\"enabled\":false,\"sources\":[{\"patterns\":[\"Meteor\"]}]}");
+        Files.writeString(file, "{\"enabled\":false,\"literal\":[\"Meteor\"]}");
         assertFalse(ConfigLoader.load(dir).active());
     }
 
     @Test
-    void sourceOverridesAndInvalidRegex() throws Exception {
+    void literalRegexAndInvalidRegex() throws Exception {
         Path dir = tmp.resolve("config");
         Files.createDirectories(dir);
         Files.writeString(dir.resolve(ConfigLoader.FILE_NAME), """
             {
               "caseInsensitive": false,
-              "regex": false,
-              "sources": [
-                {"name": "exact", "patterns": ["Meteor"]},
-                {"name": "ci", "caseInsensitive": true, "patterns": ["wurst"]},
-                {"name": "rx", "regex": true, "patterns": ["(", "meteor[0-9]+"]},
-                {"name": "off", "enabled": false, "patterns": ["LiquidBounce"]}
-              ]
+              "hideSelf": false,
+              "literal": ["Meteor", "a.b", ""],
+              "regex": ["meteor[0-9]+", "("]
             }
             """);
 
@@ -79,17 +77,32 @@ class ConfigLoaderTest {
         PatternSet patterns = result.patterns();
         assertTrue(patterns.matches("Meteor"));
         assertFalse(patterns.matches("meteor"));
-        assertTrue(patterns.matches("WURST"));
+        assertTrue(patterns.matches("a.b"));
+        assertFalse(patterns.matches("axb"));
         assertTrue(patterns.matches("meteor123"));
-        assertFalse(patterns.matches("LiquidBounce"));
+        assertFalse(patterns.matches("LogScrubber"));
         assertTrue(result.warnings().stream().anyMatch(w -> w.contains("invalid regex")));
+        assertTrue(result.warnings().stream().anyMatch(w -> w.contains("empty pattern")));
     }
 
     @Test
-    void noValidPatternsIsInactive() throws Exception {
+    void hideSelfIsOnByDefaultAndIgnoresCaseSensitivity() throws Exception {
         Path dir = tmp.resolve("config");
         Files.createDirectories(dir);
-        Files.writeString(dir.resolve(ConfigLoader.FILE_NAME), "{\"sources\":[{\"regex\":true,\"patterns\":[\"(\"]}]}");
+        Files.writeString(dir.resolve(ConfigLoader.FILE_NAME), "{\"caseInsensitive\":false,\"literal\":[\"Meteor\"]}");
+
+        ConfigLoader.LoadResult result = ConfigLoader.load(dir);
+
+        assertTrue(result.active());
+        assertTrue(result.patterns().matches("\t- logscrubber 1.0.0"));
+        assertTrue(result.patterns().matches("[LogScrubber] cleanup"));
+    }
+
+    @Test
+    void noValidPatternsAndNoHideSelfIsInactive() throws Exception {
+        Path dir = tmp.resolve("config");
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve(ConfigLoader.FILE_NAME), "{\"hideSelf\":false,\"literal\":[],\"regex\":[\"(\"]}");
 
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 

@@ -11,7 +11,9 @@ public final class TestSupport {
 
     public static PatternSet patterns(String... patterns) {
         ScrubConfig config = new ScrubConfig();
-        config.sources = List.of(ScrubConfig.Source.of("test", List.of(patterns)));
+        config.hideSelf = false;
+        config.literal = List.of(patterns);
+        config.regex = List.of();
         return PatternSet.compile(config, null);
     }
 }

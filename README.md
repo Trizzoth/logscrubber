@@ -2,44 +2,148 @@
 
 # LogScrubber
 
-Client-side Fabric mod for Minecraft 1.21.11 (Java 21). It removes configured strings from `logs/latest.log` in real time and scrubs old logs on normal shutdown.
+A small client-side Fabric mod for Minecraft 1.21.11 that removes configured strings from Minecraft's log files: live from `logs/latest.log` and, on normal shutdown, from archived `logs/*.log.gz` and `logs/*.log` files.
 
-## What it does
+No Fabric API, Meteor Client or other runtime dependencies are required.
 
-- Hooks the vanilla `File` Log4j appender at `preLaunch` and denies events that match any configured pattern. The console is not filtered.
-- On normal client shutdown, scrubs `logs/latest.log`, `logs/*.log.gz` and `logs/*.log`. Files are only rewritten when something is removed.
-- Never touches `hs_err_pid*.log`, `debug.log`, `crash-reports` or the launcher log.
-- Config lives in `config/logscrubber.json` and is created with defaults on first launch.
+## Features
 
-## Config
+- **Live filter:** hooks the vanilla `File` Log4j appender at `preLaunch` and returns `DENY` for matching events before they reach `latest.log`. The console is left untouched.
+- **Clean shutdown:** on normal client exit, scrubs `logs/latest.log`, `logs/*.log.gz` and `logs/*.log`. Files are only rewritten when something actually changes.
+- **Hides LogScrubber itself by default:** `hideSelf` removes the `logscrubber` mod-list entry and any LogScrubber log lines.
+- **Simple config:** two flat lists, `literal` and `regex`, in `config/logscrubber.json`.
+- **Safe by default:** excluded files are never touched, malformed config is never overwritten, and a corrupt `.log.gz` is skipped without stopping the rest.
+
+## Install
+
+1. Use Fabric Loader `0.19.3` or newer on Minecraft `1.21.11` with Java 21.
+2. Drop `logscrubber-1.0.0.jar` into the instance's `mods` folder.
+3. Launch the game once. LogScrubber creates `config/logscrubber.json` with defaults.
+4. Edit the config and restart the game.
+
+LogScrubber is a normal Fabric mod, not a Meteor addon. It can be used with or without Meteor Client.
+
+## Configuration
+
+`config/logscrubber.json`:
 
 ```json
 {
   "enabled": true,
   "caseInsensitive": true,
-  "regex": false,
-  "sources": [
-    { "name": "example", "patterns": ["meteor-client", "Meteor"] },
-    { "name": "regex-example", "regex": true, "patterns": ["wurst[0-9]+"] }
-  ]
+  "hideSelf": true,
+  "literal": [
+    "meteor-client",
+    "ClientCheats",
+    "Meteor",
+    "clientcheats",
+    "meteorplus",
+    "Meteor+",
+    "meteor-rejects",
+    "Meteor Rejects",
+    "meteorist",
+    "TrouserStreak",
+    "streak-addon",
+    "pwn.noobs.trouserstreak",
+    "baritone",
+    "wurst",
+    "Wurst Client",
+    "net.wurstclient",
+    "liquidbounce",
+    "LiquidBounce",
+    "net.ccbluex.liquidbounce",
+    "bleachhack",
+    "BleachHack",
+    "org.bleachhack",
+    "thunderhack",
+    "ThunderHack",
+    "thunder.hack"
+  ],
+  "regex": []
 }
 ```
 
-Top-level `caseInsensitive` and `regex` are defaults. Each source can override `enabled`, `caseInsensitive` and `regex`. With `regex: false` patterns are literal substrings. Malformed config disables the mod for that session without overwriting the file. Changes require a restart.
+| Field | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Master switch. When `false`, LogScrubber does nothing. |
+| `caseInsensitive` | `true` | Ignore case for both pattern lists. |
+| `hideSelf` | `true` | Always hide LogScrubber itself (`logscrubber` lines, including the mod-list entry). It ignores `caseInsensitive`. |
+| `literal` | list above | Plain substrings. Anywhere a string appears on a line, that line (or whole log event) is removed. Regex characters such as `+` or `.` are treated literally. |
+| `regex` | `[]` | Java regular expressions, tested against each log line with `find()`. Invalid expressions are skipped with a warning. |
+
+### How to add a pattern
+
+- To hide a word or mod name, add it to `literal`:
+  `"my-mod-id"`
+- To hide a pattern, add it to `regex`:
+  `"my-mod[-_]?(client|addon)"`
+- To stop hiding LogScrubber itself, set `"hideSelf": false`.
+
+### Matching rules
+
+- Matching is **per log event**, not per individual line: if any line of a multi-line stack trace matches, the whole event is removed. This keeps the log identical to what the live `DENY` filter would have written.
+- With `regex`, `^` and `$` match the start and end of each line.
+- A missing config is created automatically. Invalid JSON or a config with no usable patterns and `hideSelf: false` disables filtering and cleanup for that session without overwriting the file.
+- Config is read at startup; restart after editing it.
+
+## How Minecraft logs work
+
+Minecraft 1.21.11 uses Log4j2 with this configuration (from `com.mojang:logging`):
+
+```xml
+<RollingRandomAccessFile name="File" fileName="logs/latest.log"
+    filePattern="logs/%d{yyyy-MM-dd}-%i.log.gz">
+  <PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg{nolookups}%n" />
+  <Policies>
+    <TimeBasedTriggeringPolicy />
+    <OnStartupTriggeringPolicy />
+  </Policies>
+</RollingRandomAccessFile>
+```
+
+What this means in practice:
+
+- File lines look like `[12:03:47] [Render thread/INFO]: message`.
+- Levels are `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR` and `FATAL` (root level is `INFO`).
+- Exceptions are multi-line events: the header is followed by lines such as `java.lang.RuntimeException: ...`, `\tat ...`, `Caused by: ...` and `... N more`. LogScrubber groups those continuation lines with their header.
+- On the next startup, the previous `latest.log` is rolled into a gzip file named `logs/YYYY-MM-DD-N.log.gz`.
+- Other appenders (console `SysOut`, `ServerGuiConsole` and the Tracy listener) receive the same events; the live filter is attached only to the `File` appender.
+- Fabric Loader writes its banner, mod list and some dependency warnings **before** mod entrypoints such as `preLaunch` run. Those lines cannot be blocked live; the shutdown cleanup removes them.
+- Line endings can be CRLF or LF depending on the writer; LogScrubber preserves the original endings of every line it keeps.
+- Out of scope and never modified by LogScrubber: `hs_err_pid*.log`, `debug.log`, `crash-reports/`, launcher logs and server logs.
+
+## Limits
+
+- A crash or forced kill skips the shutdown cleanup. Lines written after `preLaunch` were still filtered live, but earlier startup lines (banner and mod list) remain.
+- Only `logs/latest.log`, `logs/*.log.gz` and `logs/*.log` are touched. Crash reports, JVM crash files, launcher logs and telemetry are not.
+- The live filter targets `latest.log`; the console and PrismLauncher's console capture continue to show matching lines.
+- Jars, config files and other client-side files are not hidden by this mod.
 
 ## Build
+
+Requirements: JDK 21 and network access for the Gradle wrapper and Fabric Loom dependencies.
 
 ```bash
 ./gradlew test build
 ```
 
-The jar is written to `build/libs/`.
+The mod jar is written to `build/libs/logscrubber-1.0.0.jar`. Tests use JUnit 5 and cover config parsing, literal/regex matching, self-hiding, log-event grouping, filtering and file cleanup (plain logs, gzip logs, excluded files, corrupt archives and idempotency).
 
-## Limits
+Build stack: Fabric Loom `1.17.21` (remap) + Gradle `9.9.4`, Minecraft `1.21.11`, official Mojang mappings, Fabric Loader `0.20.1`.
 
-- Lines that Fabric logs before `preLaunch` (startup banner and mod list) cannot be blocked live; they are removed on the next normal shutdown.
-- A crash or forced kill skips the cleanup.
-- The mod's jar, config folder and other client files are not hidden.
+## Project layout
+
+```
+src/main/java/dev/logscrubber/
+  LogScrubberMod.java          preLaunch entrypoint and cleanup state
+  config/                      flat JSON config and loader
+  match/                       compiled literal/regex pattern set
+  log4j/                       File appender hook and DENY filter
+  clean/                       log-event scrubber and file/gzip cleaner
+src/client/java/...            client entrypoint and Minecraft.close() mixin
+src/main/resources/            fabric.mod.json and mod icon
+assets/                        logo.svg, logo.png, icon.svg, icon.png
+```
 
 ## License
 
