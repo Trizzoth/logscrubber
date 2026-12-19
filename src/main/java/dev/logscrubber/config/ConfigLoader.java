@@ -6,15 +6,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 
 import dev.logscrubber.match.PatternSet;
 
 public final class ConfigLoader {
     public static final String FILE_NAME = "logscrubber.json";
+    private static final Path CONFIG_PATH = Path.of("config", FILE_NAME);
+    private static final Set<String> KNOWN_FIELDS = Set.of("enabled", "caseInsensitive", "hideSelf", "literal", "regex");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     private ConfigLoader() {
@@ -38,17 +43,31 @@ public final class ConfigLoader {
                 Files.writeString(file, GSON.toJson(config) + System.lineSeparator(), StandardCharsets.UTF_8);
             } else {
                 String json = Files.readString(file, StandardCharsets.UTF_8);
-                config = GSON.fromJson(json, ScrubConfig.class);
+                JsonElement root = JsonParser.parseString(json);
+                if (root == null || root.isJsonNull()) {
+                    warnings.add(CONFIG_PATH + " is empty; doing nothing this session");
+                    return LoadResult.inactive(null, warnings);
+                }
+                if (!root.isJsonObject()) {
+                    warnings.add(CONFIG_PATH + " must be a JSON object; doing nothing this session");
+                    return LoadResult.inactive(null, warnings);
+                }
+                for (String field : root.getAsJsonObject().keySet()) {
+                    if (!KNOWN_FIELDS.contains(field)) {
+                        warnings.add("unknown config field '" + field + "' ignored");
+                    }
+                }
+                config = GSON.fromJson(root, ScrubConfig.class);
                 if (config == null) {
-                    warnings.add("config file is empty; doing nothing this session");
+                    warnings.add(CONFIG_PATH + " is empty; doing nothing this session");
                     return LoadResult.inactive(null, warnings);
                 }
             }
         } catch (JsonParseException e) {
-            warnings.add("config file is not valid JSON; doing nothing this session");
+            warnings.add(CONFIG_PATH + " is not valid JSON; doing nothing this session");
             return LoadResult.inactive(null, warnings);
         } catch (IOException e) {
-            warnings.add("could not read or create " + file.getFileName() + ": " + e.getMessage());
+            warnings.add("could not read or create " + CONFIG_PATH + ": " + e.getMessage());
             return LoadResult.inactive(null, warnings);
         }
 

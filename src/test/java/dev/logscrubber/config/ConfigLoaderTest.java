@@ -99,6 +99,34 @@ class ConfigLoaderTest {
     }
 
     @Test
+    void unknownFieldsWarnButKeepWorking() throws Exception {
+        Path dir = tmp.resolve("config");
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve(ConfigLoader.FILE_NAME),
+            "{\"hideSelf\":false,\"literal\":[\"Meteor\"],\"regexp\":[\"x\"]}");
+
+        ConfigLoader.LoadResult result = ConfigLoader.load(dir);
+
+        assertTrue(result.active());
+        assertTrue(result.patterns().matches("Meteor"));
+        assertTrue(result.warnings().stream().anyMatch(w -> w.contains("unknown config field 'regexp'")));
+    }
+
+    @Test
+    void nonObjectJsonIsRejectedWithoutOverwrite() throws Exception {
+        Path dir = tmp.resolve("config");
+        Files.createDirectories(dir);
+        Path file = dir.resolve(ConfigLoader.FILE_NAME);
+        Files.writeString(file, "[\"Meteor\"]");
+
+        ConfigLoader.LoadResult result = ConfigLoader.load(dir);
+
+        assertFalse(result.active());
+        assertTrue(result.warnings().stream().anyMatch(w -> w.contains("must be a JSON object")));
+        assertEquals("[\"Meteor\"]", Files.readString(file));
+    }
+
+    @Test
     void noValidPatternsAndNoHideSelfIsInactive() throws Exception {
         Path dir = tmp.resolve("config");
         Files.createDirectories(dir);

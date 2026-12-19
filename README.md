@@ -84,7 +84,7 @@ LogScrubber is a normal Fabric mod, not a Meteor addon. It can be used with or w
 - Matching is **per log event**, not per individual line: if any line of a multi-line stack trace matches, the whole event is removed. This keeps the log identical to what the live `DENY` filter would have written.
 - With `regex`, `^` and `$` match the start and end of each line.
 - A missing config is created automatically. Invalid JSON or a config with no usable patterns and `hideSelf: false` disables filtering and cleanup for that session without overwriting the file.
-- Invalid regex entries and other config problems are logged as `Config warning: ...` and skipped, so one typo does not disable the rest. These warnings do not mention `logscrubber` and stay visible in the log even with `hideSelf: true`.
+- Invalid regex entries, unknown field names (for example `"regexp"` instead of `"regex"`) and other config problems are logged as `Config warning: ...` and skipped, so one typo does not disable the rest. These warnings do not mention `logscrubber` and stay visible in the log even with `hideSelf: true`.
 - Config is read at startup; restart after editing it. Mod Menu hiding also happens at startup.
 
 ## How Minecraft logs work
