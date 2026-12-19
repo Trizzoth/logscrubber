@@ -15,7 +15,6 @@ import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -39,7 +38,7 @@ public final class LogScrubberModsScreen extends Screen {
     private int innerW;
     private int columnWidth;
     private EditBox searchBox;
-    private final List<Button> modButtons = new ArrayList<>();
+    private final List<LogScrubberModButton> modButtons = new ArrayList<>();
     private String[] slotIds = new String[0];
     private Button prevButton;
     private Button nextButton;
@@ -62,8 +61,8 @@ public final class LogScrubberModsScreen extends Screen {
         query = "";
         page = 0;
 
-        panelW = Math.min(width - 12, 380);
-        panelH = Math.min(height - 6, 238);
+        panelW = Math.min(width - 12, 390);
+        panelH = Math.min(height - 6, 242);
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
         innerX = panelX + 12;
@@ -77,13 +76,16 @@ public final class LogScrubberModsScreen extends Screen {
                 .thenComparing(ModEntry::id))
             .toList();
 
-        int rows = Math.max(1, (panelH - 106) / 22);
+        int rows = Math.max(1, (panelH - 108) / 22);
         pageSize = rows * 2;
         slotIds = new String[pageSize];
 
-        searchBox = new EditBox(font, innerX, panelY + 37, innerW, 18, Component.literal("Search mods..."));
+        searchBox = new EditBox(font, innerX + 8, panelY + 38, innerW - 16, 16, Component.literal("Search mods..."));
         searchBox.setHint(LogScrubberUi.colored("Search mods...", LogScrubberUi.MUTED));
         searchBox.setMaxLength(40);
+        searchBox.setBordered(false);
+        searchBox.setTextColor(0xFFE9E9F2);
+        searchBox.setTextColorUneditable(LogScrubberUi.MUTED);
         searchBox.setResponder(text -> {
             query = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
             page = 0;
@@ -95,28 +97,26 @@ public final class LogScrubberModsScreen extends Screen {
             final int index = slot;
             int column = slot % 2;
             int row = slot / 2;
-            Button button = Button.builder(Component.empty(), b -> toggleMod(slotIds[index]))
-                .bounds(innerX + column * (columnWidth + 6), panelY + 62 + row * 22, columnWidth, 20)
-                .build();
+            LogScrubberModButton button = new LogScrubberModButton(
+                innerX + column * (columnWidth + 6), panelY + 64 + row * 22, columnWidth, 20,
+                b -> toggleMod(slotIds[index]));
             modButtons.add(addRenderableWidget(button));
         }
 
         int gap = 3;
         int buttonWidth = (innerW - gap * 3) / 4;
         int buttonY = panelY + panelH - 26;
-        prevButton = addRenderableWidget(Button.builder(LogScrubberUi.colored("Prev", LogScrubberUi.TEXT),
-                b -> changePage(-1))
-            .bounds(innerX, buttonY, buttonWidth, 20).build());
-        nextButton = addRenderableWidget(Button.builder(LogScrubberUi.colored("Next", LogScrubberUi.TEXT),
-                b -> changePage(1))
-            .bounds(innerX + buttonWidth + gap, buttonY, buttonWidth, 20).build());
-        clearButton = addRenderableWidget(Button.builder(LogScrubberUi.colored("Clear", LogScrubberUi.TEXT),
-                b -> clearHidden())
-            .bounds(innerX + (buttonWidth + gap) * 2, buttonY, buttonWidth, 20)
-            .tooltip(Tooltip.create(Component.literal("Unhide all mods")))
-            .build());
-        addRenderableWidget(Button.builder(LogScrubberUi.colored("Back", LogScrubberUi.TEXT), b -> onClose())
-            .bounds(innerX + (buttonWidth + gap) * 3, buttonY, buttonWidth, 20).build());
+        prevButton = addRenderableWidget(LogScrubberUi.button(innerX, buttonY, buttonWidth, 20,
+            LogScrubberUi.colored("Prev", LogScrubberUi.TEXT), () -> changePage(-1),
+            LogScrubberButton.Variant.NORMAL));
+        nextButton = addRenderableWidget(LogScrubberUi.button(innerX + buttonWidth + gap, buttonY, buttonWidth, 20,
+            LogScrubberUi.colored("Next", LogScrubberUi.TEXT), () -> changePage(1),
+            LogScrubberButton.Variant.NORMAL));
+        clearButton = addRenderableWidget(LogScrubberUi.button(innerX + (buttonWidth + gap) * 2, buttonY,
+            buttonWidth, 20, LogScrubberUi.colored("Clear", LogScrubberUi.TEXT), this::clearHidden,
+            LogScrubberButton.Variant.DANGER).withTooltip("Unhide all mods"));
+        addRenderableWidget(LogScrubberUi.button(innerX + (buttonWidth + gap) * 3, buttonY, buttonWidth, 20,
+            LogScrubberUi.colored("Back", LogScrubberUi.TEXT), this::onClose, LogScrubberButton.Variant.NORMAL));
 
         refreshFilter();
     }
@@ -154,7 +154,7 @@ public final class LogScrubberModsScreen extends Screen {
     private void updateRows() {
         int from = page * pageSize;
         for (int slot = 0; slot < modButtons.size(); slot++) {
-            Button button = modButtons.get(slot);
+            LogScrubberModButton button = modButtons.get(slot);
             int index = from + slot;
             if (index >= filtered.size()) {
                 slotIds[slot] = null;
@@ -165,12 +165,8 @@ public final class LogScrubberModsScreen extends Screen {
             ModEntry entry = filtered.get(index);
             boolean hidden = isHidden(entry.id());
             slotIds[slot] = entry.id();
-            String label = hidden ? "HIDDEN  " + entry.name() : entry.name();
-            button.setMessage(LogScrubberUi.colored(
-                LogScrubberUi.truncate(font, label, columnWidth - 14),
-                hidden ? LogScrubberUi.BAD : LogScrubberUi.TEXT));
-            button.setTooltip(Tooltip.create(Component.literal(
-                entry.name() + " (" + entry.id() + ") - click to " + (hidden ? "show" : "hide") + " in logs")));
+            button.setMod(entry.name(), hidden,
+                entry.name() + " (" + entry.id() + ") - click to " + (hidden ? "show" : "hide") + " in logs");
             button.visible = true;
             button.active = true;
         }
@@ -242,6 +238,15 @@ public final class LogScrubberModsScreen extends Screen {
         super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
         if (panelW > 0) {
             LogScrubberUi.panel(guiGraphics, panelX, panelY, panelW, panelH);
+            int sx = innerX;
+            int sy = panelY + 37;
+            int sw = innerW;
+            int sh = 18;
+            int border = searchBox != null && searchBox.isFocused() ? LogScrubberUi.ACCENT : LogScrubberUi.BORDER;
+            guiGraphics.fill(sx - 1, sy - 1, sx + sw + 1, sy + sh + 1, border);
+            guiGraphics.fill(sx, sy, sx + sw, sy + sh, 0xFF181826);
+            guiGraphics.fill(sx, sy, sx + 3, sy + sh, searchBox != null && searchBox.isFocused()
+                ? LogScrubberUi.ACCENT : 0xFF2C2C42);
         }
     }
 
@@ -253,20 +258,31 @@ public final class LogScrubberModsScreen extends Screen {
         LogScrubberUi.centered(guiGraphics, font,
             "Pick mods to hide their lines from logs and crash reports", width / 2, panelY + 19,
             LogScrubberUi.MUTED, innerW);
+        guiGraphics.fill(panelX + 10, panelY + 31, panelX + panelW - 10, panelY + 32, LogScrubberUi.ACCENT_DIM);
+
         if (config == null) {
             LogScrubberUi.centered(guiGraphics, font,
-                "Config file has errors; fix config/logscrubber.json", width / 2, panelY + 100,
+                "Config file has errors; fix config/logscrubber.json", width / 2, panelY + 110,
                 LogScrubberUi.BAD, innerW);
         } else if (filtered.isEmpty()) {
             LogScrubberUi.centered(guiGraphics, font, "No mods match your search", width / 2,
-                panelY + 120, LogScrubberUi.MUTED, innerW);
+                panelY + 122, LogScrubberUi.MUTED, innerW);
         }
+
         int hidden = config == null || config.hiddenMods == null ? 0 : config.hiddenMods.size();
-        LogScrubberUi.centered(guiGraphics, font,
-            "Page " + (page + 1) + "/" + pageCount() + "  |  Hidden: " + hidden, width / 2,
-            panelY + panelH - 40, LogScrubberUi.MUTED, innerW);
+        String pageText = "Page " + (page + 1) + "/" + pageCount();
+        String hiddenText = "Hidden: " + hidden;
+        int pageWidth = LogScrubberUi.pillWidth(font, pageText);
+        int hiddenWidth = LogScrubberUi.pillWidth(font, hiddenText);
+        int total = pageWidth + 6 + hiddenWidth;
+        int px = (width - total) / 2;
+        int py = panelY + panelH - 43;
+        LogScrubberUi.pill(guiGraphics, font, pageText, px, py, 0xFF1B1B2B, 0xFF323248, LogScrubberUi.MUTED);
+        LogScrubberUi.pill(guiGraphics, font, hiddenText, px + pageWidth + 6, py,
+            hidden > 0 ? 0xFF34202A : 0xFF1B1B2B, hidden > 0 ? 0xFF8A3B47 : 0xFF323248,
+            hidden > 0 ? LogScrubberUi.BAD : LogScrubberUi.MUTED);
         if (error != null) {
-            LogScrubberUi.centered(guiGraphics, font, error, width / 2, panelY + panelH - 53,
+            LogScrubberUi.centered(guiGraphics, font, error, width / 2, panelY + panelH - 58,
                 LogScrubberUi.BAD, innerW);
         }
     }

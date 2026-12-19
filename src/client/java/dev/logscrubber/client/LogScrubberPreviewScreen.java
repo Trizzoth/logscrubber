@@ -95,18 +95,17 @@ public final class LogScrubberPreviewScreen extends Screen {
         int gap = 3;
         int buttonWidth = (innerW - gap * 3) / 4;
         int buttonY = panelY + panelH - 26;
-        prevButton = addRenderableWidget(Button.builder(LogScrubberUi.colored("Prev", LogScrubberUi.TEXT),
-                b -> changePage(-1))
-            .bounds(innerX, buttonY, buttonWidth, 20).build());
-        nextButton = addRenderableWidget(Button.builder(LogScrubberUi.colored("Next", LogScrubberUi.TEXT),
-                b -> changePage(1))
-            .bounds(innerX + buttonWidth + gap, buttonY, buttonWidth, 20).build());
-        sourceButton = addRenderableWidget(Button.builder(sourceLabel(), b -> toggleSource())
-            .bounds(innerX + (buttonWidth + gap) * 2, buttonY, buttonWidth, 20)
-            .tooltip(Tooltip.create(Component.literal("Switch between logs/latest.log and the built-in sample")))
-            .build());
-        addRenderableWidget(Button.builder(LogScrubberUi.colored("Back", LogScrubberUi.TEXT), b -> onClose())
-            .bounds(innerX + (buttonWidth + gap) * 3, buttonY, buttonWidth, 20).build());
+        prevButton = addRenderableWidget(LogScrubberUi.button(innerX, buttonY, buttonWidth, 20,
+            LogScrubberUi.colored("Prev", LogScrubberUi.TEXT), () -> changePage(-1),
+            LogScrubberButton.Variant.NORMAL));
+        nextButton = addRenderableWidget(LogScrubberUi.button(innerX + buttonWidth + gap, buttonY, buttonWidth, 20,
+            LogScrubberUi.colored("Next", LogScrubberUi.TEXT), () -> changePage(1),
+            LogScrubberButton.Variant.NORMAL));
+        sourceButton = addRenderableWidget(LogScrubberUi.button(innerX + (buttonWidth + gap) * 2, buttonY,
+            buttonWidth, 20, sourceLabel(), this::toggleSource, LogScrubberButton.Variant.NORMAL)
+            .withTooltip("Switch between logs/latest.log and the built-in sample"));
+        addRenderableWidget(LogScrubberUi.button(innerX + (buttonWidth + gap) * 3, buttonY, buttonWidth, 20,
+            LogScrubberUi.colored("Back", LogScrubberUi.TEXT), this::onClose, LogScrubberButton.Variant.PRIMARY));
         updateButtons();
     }
 

@@ -100,45 +100,42 @@ public final class LogScrubberConfigScreen extends Screen {
             int actionY = panelY + 181;
             int actionGap = 4;
             int actionWidth = (innerW - actionGap * 3) / 4;
-            Button preview = Button.builder(LogScrubberUi.colored("Preview", LogScrubberUi.TEXT), b -> openPreview())
-                .bounds(innerX, actionY, actionWidth, 20)
-                .tooltip(Tooltip.create(Component.literal("See which lines would be dropped or redacted")))
-                .build();
-            addRenderableWidget(preview);
-            Button export = Button.builder(LogScrubberUi.colored("Export", LogScrubberUi.TEXT), b -> exportCleanLog())
-                .bounds(innerX + (actionWidth + actionGap), actionY, actionWidth, 20)
-                .tooltip(Tooltip.create(Component.literal("Write a fully filtered copy to logs/latest-clean.log")))
-                .build();
-            addRenderableWidget(export);
+            addRenderableWidget(LogScrubberUi.button(innerX, actionY, actionWidth, 20,
+                LogScrubberUi.colored("Preview", LogScrubberUi.TEXT), this::openPreview,
+                LogScrubberButton.Variant.NORMAL)
+                .withTooltip("See which lines would be dropped or redacted"));
+            addRenderableWidget(LogScrubberUi.button(innerX + (actionWidth + actionGap), actionY, actionWidth, 20,
+                LogScrubberUi.colored("Export", LogScrubberUi.TEXT), this::exportCleanLog,
+                LogScrubberButton.Variant.NORMAL)
+                .withTooltip("Write a fully filtered copy to logs/latest-clean.log"));
             int hiddenCount = config.hiddenMods == null ? 0 : config.hiddenMods.size();
-            Button mods = Button.builder(LogScrubberUi.colored("Mods (" + hiddenCount + ")", LogScrubberUi.TEXT),
-                    b -> openMods())
-                .bounds(innerX + (actionWidth + actionGap) * 2, actionY, actionWidth, 20)
-                .tooltip(Tooltip.create(Component.literal("Choose mods to hide from logs")))
-                .build();
-            addRenderableWidget(mods);
-            addRenderableWidget(Button.builder(LogScrubberUi.colored("Done", LogScrubberUi.TEXT), b -> onClose())
-                .bounds(innerX + (actionWidth + actionGap) * 3, actionY, actionWidth, 20).build());
+            addRenderableWidget(LogScrubberUi.button(innerX + (actionWidth + actionGap) * 2, actionY,
+                actionWidth, 20, LogScrubberUi.colored("Mods (" + hiddenCount + ")", LogScrubberUi.TEXT),
+                this::openMods, LogScrubberButton.Variant.NORMAL)
+                .withTooltip("Choose mods to hide from logs"));
+            addRenderableWidget(LogScrubberUi.button(innerX + (actionWidth + actionGap) * 3, actionY, actionWidth, 20,
+                LogScrubberUi.colored("Done", LogScrubberUi.TEXT), this::onClose,
+                LogScrubberButton.Variant.PRIMARY));
         }
 
         if (config == null) {
-            addRenderableWidget(Button.builder(LogScrubberUi.colored("Done", LogScrubberUi.TEXT), b -> onClose())
-                .bounds((width - 160) / 2, panelY + panelH - 34, 160, 20).build());
+            addRenderableWidget(LogScrubberUi.button((width - 160) / 2, panelY + panelH - 34, 160, 20,
+                LogScrubberUi.colored("Done", LogScrubberUi.TEXT), this::onClose,
+                LogScrubberButton.Variant.PRIMARY));
         }
     }
 
     private void addProfileButton(int x, int y, int width, String label, String profile, String tooltip) {
         boolean active = config != null && profile.equals(config.profile);
-        Button button = Button.builder(LogScrubberUi.profile(label, active), b -> applyProfile(profile))
-            .bounds(x, y, width, 20)
-            .tooltip(Tooltip.create(Component.literal(tooltip)))
-            .build();
-        addRenderableWidget(button);
+        addRenderableWidget(LogScrubberUi.button(x, y, width, 20, LogScrubberUi.profile(label, active),
+            () -> applyProfile(profile), active ? LogScrubberButton.Variant.PRIMARY : LogScrubberButton.Variant.NORMAL)
+            .withTooltip(tooltip));
     }
 
     private void addToggle(int x, int y, int width, String label, BooleanSupplier getter, Runnable toggle,
                            boolean profileControlled, String tooltipText) {
-        Button.Builder builder = Button.builder(LogScrubberUi.toggle(label, getter.getAsBoolean()), b -> {
+        LogScrubberButton button = new LogScrubberButton(x, y, width, 20,
+            LogScrubberUi.toggle(label, getter.getAsBoolean()), b -> {
             if (profileControlled) {
                 config.profile = ScrubConfig.PROFILE_CUSTOM;
             }
@@ -157,11 +154,11 @@ public final class LogScrubberConfigScreen extends Screen {
             } else {
                 toggle.run();
             }
-        }).bounds(x, y, width, 20);
+        }, LogScrubberButton.Variant.NORMAL);
         if (tooltipText != null) {
-            builder.tooltip(Tooltip.create(Component.literal(tooltipText)));
+            button.withTooltip(tooltipText);
         }
-        addRenderableWidget(builder.build());
+        addRenderableWidget(button);
     }
 
     private void applyProfile(String profile) {

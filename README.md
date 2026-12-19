@@ -22,7 +22,7 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 - **Stats:** per-category counters (dropped, paths, identity, network, hardware) shown on the settings and preview screens. Disable with `stats: false`.
 - **Whitelist:** regex rules that keep useful diagnostic lines from being dropped or redacted, such as mixin warnings or mod versions. The default whitelist keeps common `Reference map ... could not be read` mixin warnings.
 - **Crash reports (default OFF; ON in `privacy` and `ghost`):** when `scrubCrashReports` is enabled, crash reports written to `crash-reports/*.txt` are scrubbed immediately after saving and again on normal shutdown. Lines from `hiddenMods` are dropped there too.
-- **Mod Menu logo and settings:** the mod icon is declared in `fabric.mod.json` (`assets/logscrubber/icon.png`) so Mod Menu shows it. With Mod Menu installed, LogScrubber appears in the mods list by default and its settings screen has a dark panel with section headers, colored ON/OFF toggles, profile presets (Default, Daily, Privacy, Ghost), Preview, Export, Mods (N) and Done. Changes save immediately and apply after restarting the game.
+- **Mod Menu logo and settings:** the mod icon is declared in `fabric.mod.json` (`assets/logscrubber/icon.png`) so Mod Menu shows it. With Mod Menu installed, LogScrubber appears in the mods list by default and its screens use a dark framed panel with accent bars, custom styled buttons, colored ON/OFF toggles, profile presets (Default, Daily, Privacy, Ghost), Preview, Export, Mods (N) and Done; the Hidden Mods picker uses custom mod cards with `SHOWN` / `HIDDEN` badges. Changes save immediately and apply after restarting the game.
 - **Informational screens:** while `hideSelf` is OFF, the settings screen shows "hideSelf is OFF: turn it ON to hide LogScrubber". Turning `hideSelf` ON opens an info screen telling the player that Minecraft must be restarted and how to turn it back off by editing `config/logscrubber.json` (since the entry disappears from Mod Menu after restart).
 - **Hide LogScrubber itself (`hideSelf`, default OFF):** removes the `logscrubber` entry and mod count from Mod Menu (when Mod Menu is installed), the Fabric Loader startup mod-list lines, and LogScrubber's own log lines. No Mod Menu dependency; the compatibility hook is optional and safe when Mod Menu is absent.
 - **Safe config:** malformed config is never overwritten, corrupt `.log.gz` files are skipped, and excluded files are never touched.
@@ -30,7 +30,7 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 ## Install
 
 1. Use Fabric Loader `0.19.3` or newer on Minecraft `1.21.11` with Java 21.
-2. Drop `logscrubber-1.0.4.jar` into the instance's `mods` folder.
+2. Drop `logscrubber-1.0.5.jar` into the instance's `mods` folder.
 3. Launch the game once. LogScrubber creates `config/logscrubber.json` with defaults.
 4. Edit the config and restart the game, or use the Mod Menu settings screen.
 
@@ -45,7 +45,7 @@ Open the mods list, select LogScrubber and open its settings. The screen has:
 - Profile presets: **Default** (reset toggles to defaults), **Daily** (paths + identity/UUID only), **Privacy** (all redactions + crash report scrubbing), **Ghost** (for cheat clients: live filter, stats, crash reports and `hideSelf` ON; all redactions OFF so logs look normal to staff; restart required). When Ghost is active the screen shows a notice saying it is the cheat-client profile.
 - **Preview**: opens a paged, color-coded screen listing dropped/redacted lines (`DROP`, `- original`, `+ redacted`), with a source toggle between `latest.log` and the built-in sample, plus stats counters.
 - **Export**: writes the fully filtered `logs/latest-clean.log` and reports removed/redacted line counts.
-- **Mods (N)**: opens the Hidden Mods picker with search, two-column toggle buttons, Prev/Next/Clear/Back, and immediate saving of `hiddenMods`.
+- **Mods (N)**: opens the Hidden Mods picker with a stylized search field, two-column mod cards showing `SHOWN` / `HIDDEN` pill badges and color-coded borders, Prev/Next/Clear/Back custom buttons, page and hidden-count pills, and immediate saving of `hiddenMods`.
 - **Done**: returns to the mods list.
 
 Toggles save to `config/logscrubber.json` immediately. Runtime behavior (live filter, redaction, crash reports, stats) applies after restarting the game. Turning **Hide LogScrubber** ON opens an info screen explaining the restart requirement. After restarting with `hideSelf: true`, LogScrubber is absent from Mod Menu and its log lines are dropped; to show it again, edit `config/logscrubber.json` and set `"hideSelf": false`, then restart. If the JSON is malformed, the screen shows an error instead of overwriting it.
@@ -206,7 +206,7 @@ Requirements: JDK 21 and network access for the Gradle wrapper and Fabric Loom d
 ./gradlew test build
 ```
 
-The mod jar is written to `build/libs/logscrubber-1.0.4.jar`. Tests use JUnit 5 (42 tests) and cover config parsing, profiles, whitelist, hidden mods, literal/regex matching, self-hiding, path/identity/network/hardware redaction, record grouping, live rewrite policy formatting, filtering, export and file/gzip/crash-report cleanup (including idempotency and excluded files).
+The mod jar is written to `build/libs/logscrubber-1.0.5.jar`. Tests use JUnit 5 (42 tests) and cover config parsing, profiles, whitelist, hidden mods, literal/regex matching, self-hiding, path/identity/network/hardware redaction, record grouping, live rewrite policy formatting, filtering, export and file/gzip/crash-report cleanup (including idempotency and excluded files).
 
 Build stack: Fabric Loom `1.17.21` (remap) + Gradle `9.9.4`, Minecraft `1.21.11`, official Mojang mappings, Fabric Loader `0.20.1`.
 

@@ -35,8 +35,8 @@ public final class LogScrubberInfoScreen extends Screen {
         panelH = Math.min(height - 6, 198);
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
-        addRenderableWidget(Button.builder(LogScrubberUi.colored("Got it", LogScrubberUi.TEXT), b -> onClose())
-            .bounds(panelX + (panelW - 150) / 2, panelY + panelH - 30, 150, 20).build());
+        addRenderableWidget(LogScrubberUi.button(panelX + (panelW - 150) / 2, panelY + panelH - 30, 150, 20,
+            LogScrubberUi.colored("Got it", LogScrubberUi.TEXT), this::onClose, LogScrubberButton.Variant.PRIMARY));
     }
 
     @Override
