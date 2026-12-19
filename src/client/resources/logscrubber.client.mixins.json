@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.logscrubber.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MinecraftCloseMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

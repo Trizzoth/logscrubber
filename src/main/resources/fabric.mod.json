@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "logscrubber",
+  "version": "${version}",
+  "name": "LogScrubber",
+  "description": "Filters configured patterns from Minecraft's latest.log in real time and scrubs archived logs on normal shutdown.",
+  "authors": [
+    "Trizzoth"
+  ],
+  "contact": {
+    "sources": "https://github.com/Trizzoth/logscrubber"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "preLaunch": [
+      "dev.logscrubber.LogScrubberMod"
+    ],
+    "client": [
+      "dev.logscrubber.client.LogScrubberClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "logscrubber.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~1.21.11",
+    "java": ">=21"
+  }
+}
