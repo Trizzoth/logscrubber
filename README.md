@@ -59,6 +59,15 @@ Open the mods list, select LogScrubber and open its settings. The screen has:
 - **Done**: returns to the mods list.
 
 Toggles save to `config/logscrubber.json` immediately. Runtime behavior (live filter, redaction, crash reports, stats) applies after restarting the game. Turning **Hide LogScrubber** ON opens an info screen explaining the restart requirement. After restarting with `hideSelf: true`, LogScrubber is absent from Mod Menu and its log lines are dropped; to show it again, edit `config/logscrubber.json` and set `"hideSelf": false`, then restart. If the JSON is malformed, the screen shows an error instead of overwriting it.
+### Ghost / stealth setup
+
+For a clean log when sharing it (for example on a cheat-friendly server):
+
+1. Open the settings screen and choose **Ghost** (or set `"profile": "ghost"` in `config/logscrubber.json`). Ghost enables `liveFilter`, `stats`, `scrubCrashReports` and `hideSelf`, and leaves all four redaction categories OFF so the log looks normal.
+2. Open **Mods (N)** and hide any client or addon not already covered by `literal` (for example `opsec`, `exploitpreventer`, `ui_utils` or the client you use).
+3. Restart Minecraft once. `hideSelf` only takes effect after a restart; LogScrubber then disappears from Mod Menu and its own lines are removed from logs and crash reports.
+4. Optional: press **Export** to write a filtered `logs/latest-clean.log` copy without touching `latest.log`.
+
 
 LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteorist, TrouserStreak/Baritone), Wurst, Asteroid, Box Client, FireClient, NiceWurst and Optix Client, and with Mod Menu installed and absent. It was also verified alongside OpSec, ExploitPreventer and UI Utils.
 
@@ -158,7 +167,7 @@ LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteori
 - With `regex` and `whitelist`, `^` and `$` match the start and end of each line.
 - A missing config is created automatically. Invalid JSON or a config with no usable drop patterns and no redaction enabled disables filtering and cleanup for that session without overwriting the file.
 - Invalid regex entries (including invalid whitelist regexes), unknown field names and an unknown `profile` are logged as `Config warning: ...` and skipped, so one typo does not disable the rest. These warnings do not mention `logscrubber` and stay visible in the log even with `hideSelf: true`.
-- Config is read at startup; restart after editing it.
+- Config is read at startup; restart after editing it (the language button in the UI applies immediately to LogScrubber screens).
 
 ## How Minecraft logs work
 

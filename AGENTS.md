@@ -12,7 +12,7 @@ export JAVA_HOME="$HOME/AppData/Roaming/PrismLauncher/java/java-runtime-delta"
 ```
 
 - Single test: `./gradlew test --no-daemon --tests 'dev.logscrubber.clean.ScrubberTest'`
-- Output: `build/libs/logscrubber-<mod_version>.jar`. JUnit 5, 42 tests.
+- Output: `build/libs/logscrubber-<mod_version>.jar`. JUnit 5 tests (currently 44).
 - CI (`.github/workflows/build.yml`) runs `./gradlew build --no-daemon` on push/PR and uploads the jar.
 
 ## Architecture
