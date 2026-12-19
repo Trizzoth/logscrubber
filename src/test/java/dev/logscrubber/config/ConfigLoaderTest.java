@@ -36,7 +36,11 @@ class ConfigLoaderTest {
         assertEquals(ScrubConfig.PROFILE_CUSTOM, config.profile);
         assertEquals("en_us", config.language);
         assertTrue(config.whitelist.size() == 1);
-        assertTrue(config.hiddenMods.isEmpty());
+        assertTrue(config.hiddenMods.contains("opsec"));
+        assertTrue(config.hiddenMods.contains("exploitpreventer"));
+        assertTrue(config.hiddenMods.contains("ui_utils"));
+        assertTrue(result.scrubber().matchesHiddenMod("OpSec v1.1.7.1 - Privacy protection for Minecraft"));
+        assertTrue(result.scrubber().matchesHiddenMod("[OpSec] Loaded config - spoofAsVanilla: false"));
         PatternSet patterns = result.scrubber().patterns();
         assertTrue(patterns.matches("\t- meteor-client 1.21.11-82"));
         assertTrue(patterns.matches("[Meteor+] Loaded items"));
@@ -47,6 +51,7 @@ class ConfigLoaderTest {
         assertTrue(patterns.matches("Box Client inicializado."));
         assertTrue(patterns.matches("from mod fireclient"));
         assertTrue(patterns.matches("[Optix] Vulkan initialized"));
+        assertTrue(patterns.matches("Protecting against: TrackPack, Key Resolution Exploit, Client Fingerprinting"));
         assertFalse(patterns.matches("[12:00:00] [main/INFO]: [Minecraft] Loaded"));
         assertFalse(result.scrubber().matchesDropRecord("Reference map 'yacl.refmap.json' could not be read"));
     }
@@ -314,7 +319,8 @@ class ConfigLoaderTest {
     void noValidPatternsAndNoHideSelfIsInactive() throws Exception {
         Path dir = tmp.resolve("config");
         Files.createDirectories(dir);
-        Files.writeString(dir.resolve(ConfigLoader.FILE_NAME), "{\"hideSelf\":false,\"literal\":[],\"regex\":[\"(\"]}");
+        Files.writeString(dir.resolve(ConfigLoader.FILE_NAME),
+            "{\"hideSelf\":false,\"hiddenMods\":[],\"literal\":[],\"regex\":[\"(\"]}");
 
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 

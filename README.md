@@ -27,7 +27,7 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 - **Profiles:** `default` turns everything back to defaults, `daily` turns on user paths and identity/UUID only (it does not redact common network/hardware data), `privacy` turns on all four redaction categories plus crash report scrubbing, and `ghost` (for cheat clients) turns on only `liveFilter`, `stats`, `scrubCrashReports` and `hideSelf` with all redactions OFF, so the log looks normal when shared with staff. `custom` keeps the individual toggles. Old `support` configs are read as `privacy`.
 - **Export filtered log:** the settings screen has an **Export** button that writes a fully filtered copy to `logs/latest-clean.log` without touching `latest.log`, using the rules currently saved in the config (matching Preview). `latest.log` itself is already kept clean by the live filter; the exported copy applies every rule again to the whole file.
 - **Preview screen:** shows which lines would be dropped or redacted, with colored rows and a source toggle between `logs/latest.log` and a built-in sample. If `latest.log` has no censored lines yet, it opens on the sample so the preview is never blank.
-- **Hide mods screen:** the **Mods (N)** button opens a searchable picker with all loaded mods. Select any mod (for example `opsec`) to hide its lines from `latest.log`, rolled logs, exports and crash reports; the selection is saved in `hiddenMods`. Mods hidden here are not removed from Mod Menu.
+- **Hide mods screen:** the **Mods (N)** button opens a searchable picker with all loaded mods. Select any mod (for example `opsec`) to hide its lines from `latest.log`, rolled logs, exports and crash reports; the selection is saved in `hiddenMods`. OpSec, ExploitPreventer, UI Utils and the known cheat clients are hidden by default; deselect them to show them again. Mods hidden here are not removed from Mod Menu.
 - **Stats:** per-category counters (dropped, paths, identity, network, hardware) shown on the settings and preview screens. Disable with `stats: false`.
 - **Whitelist:** regex rules that keep useful diagnostic lines from being dropped, such as mixin warnings or mod versions. Whitelisted lines are still redacted when a redaction category matches them, so the default `Reference map ... could not be read` whitelist keeps the warning but still hides user paths in it. `hideSelf` and `hiddenMods` always drop matching lines even when whitelisted.
 - **Crash reports (default OFF; ON in `privacy` and `ghost`):** when `scrubCrashReports` is enabled, crash reports written to `crash-reports/*.txt` are scrubbed immediately after saving, existing reports are scrubbed at startup, and they are scrubbed again on normal shutdown. Lines from `hiddenMods` are dropped there too.
@@ -40,7 +40,7 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 ## Install
 
 1. Use Fabric Loader `0.19.3` or newer on Minecraft `1.21.11` with Java 21. Mod Menu is optional but recommended for the in-game settings screens.
-2. Drop `logscrubber-1.0.6.jar` into the instance's `mods` folder.
+2. Drop `logscrubber-1.0.7.jar` into the instance's `mods` folder.
 3. Launch the game once. LogScrubber creates `config/logscrubber.json` with defaults and appears in Mod Menu (unless you later enable `hideSelf`).
 4. Edit the config and restart the game, or use the Mod Menu settings screen.
 
@@ -55,7 +55,7 @@ Open the mods list, select LogScrubber and open its settings. The screen has:
 - Profile presets: **Default** (reset toggles to defaults), **Daily** (paths + identity/UUID only), **Privacy** (all redactions + crash report scrubbing), **Ghost** (for cheat clients: live filter, stats, crash reports and `hideSelf` ON; all redactions OFF so logs look normal to staff; restart required). When Ghost is active the screen shows a notice saying it is the cheat-client profile.
 - **Preview**: opens a paged, color-coded screen listing dropped/redacted lines (`DROP`, `- original`, `+ redacted`), with a source toggle between `latest.log` and the built-in sample, plus stats counters.
 - **Export**: writes the fully filtered `logs/latest-clean.log` and reports removed/redacted line counts.
-- **Mods (N)**: opens the Hidden Mods picker with a stylized search field, two-column mod cards showing `SHOWN` / `HIDDEN` pill badges and color-coded borders, Prev/Next/Clear/Back custom buttons, page and hidden-count pills, and immediate saving of `hiddenMods`.
+- **Mods (N)**: opens the Hidden Mods picker with a stylized search field, two-column mod cards showing `SHOWN` / `HIDDEN` pill badges and color-coded borders, Prev/Next/Clear/Back custom buttons, page and hidden-count pills, and immediate saving of `hiddenMods`. After a change the screen shows `Config saved - restart Minecraft to apply`; the live filter picks up `hiddenMods` only after a restart.
 - **Done**: returns to the mods list.
 
 Toggles save to `config/logscrubber.json` immediately. Runtime behavior (live filter, redaction, crash reports, stats) applies after restarting the game. Turning **Hide LogScrubber** ON opens an info screen explaining the restart requirement. After restarting with `hideSelf: true`, LogScrubber is absent from Mod Menu and its log lines are dropped; to show it again, edit `config/logscrubber.json` and set `"hideSelf": false`, then restart. If the JSON is malformed, the screen shows an error instead of overwriting it.
@@ -89,11 +89,30 @@ LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteori
   "scrubCrashReports": false,
   "stats": true,
   "profile": "custom",
-  "hiddenMods": [],
+  "hiddenMods": [
+    "opsec",
+    "exploitpreventer",
+    "ui_utils",
+    "meteor-client",
+    "meteorplus",
+    "meteor-rejects",
+    "meteorist",
+    "baritone",
+    "wurst",
+    "liquidbounce",
+    "bleachhack",
+    "thunderhack",
+    "asteroid",
+    "autism",
+    "boxclient",
+    "fireclient",
+    "optixclient"
+  ],
   "whitelist": [
     "Reference map .* could not be read"
   ],
   "literal": [
+    "Protecting against: TrackPack",
     "meteor-client",
     "ClientCheats",
     "Meteor",
@@ -147,7 +166,7 @@ LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteori
 | `scrubCrashReports` | `false` | Apply the same rules to `crash-reports/*.txt`, immediately when saved, at startup for existing reports, and on normal shutdown. |
 | `stats` | `true` | Keep per-category counters for the settings and preview screens. |
 | `profile` | `"custom"` | `"custom"` uses the toggles above; `"default"` resets toggles to defaults; `"daily"` forces user paths + identity ON and everything else OFF; `"privacy"` forces all four redactions and crash report scrubbing ON; `"ghost"` (for cheat clients) turns on `liveFilter`, `stats`, `scrubCrashReports` and `hideSelf` and turns all four redactions OFF; legacy `"support"` maps to `privacy`. Selecting a profile in JSON overrides the toggles at load. |
-| `hiddenMods` | `[]` | Mod ids (for example `"opsec"`, `"autism"` or `"fabric-api"`) whose lines are dropped from logs, exports and crash reports. Matching ignores case, treats `-`, `_` and spaces as equivalent, also matches the loaded mod display name when the id differs from it, and drops events whose Log4j logger name matches the id. Hidden mods override the whitelist and are not removed from Mod Menu. |
+| `hiddenMods` | default list above | Mod ids (for example `"opsec"`, `"exploitpreventer"`, `"ui_utils"`, `"autism"` or `"fabric-api"`) whose lines are dropped from logs, exports and crash reports. Common cheat/stealth mods (OpSec, ExploitPreventer, UI Utils and the known cheat clients in the default literal list) are hidden by default; remove an id to stop hiding it. Matching ignores case, treats `-`, `_` and spaces as equivalent, also matches the loaded mod display name when the id differs from it, and drops events whose Log4j logger name matches the id. Hidden mods override the whitelist and are not removed from Mod Menu. |
 | `whitelist` | default above | Java regexes tested per line. A matching line is kept from drop patterns; redaction still applies to it, except `hideSelf` self-lines and `hiddenMods` lines, which always drop when enabled. |
 | `literal` | list above | Plain substrings. Anywhere a string appears on a line, that line (or whole log event) is removed. Regex characters such as `+` or `.` are treated literally. |
 | `regex` | `[]` | Java regular expressions, tested against each log line with `find()`. Invalid expressions are skipped with a warning. |
@@ -157,7 +176,7 @@ LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteori
 - To hide a word or mod name, add it to `literal`: `"my-mod-id"`.
 - To hide a pattern, add it to `regex`: `"my-mod[-_]?(client|addon)"`.
 - To preserve a diagnostic line from being dropped, add a regex to `whitelist`, for example `^\\s*- [a-z0-9_.-]+ \\d` for Fabric mod-list entries or `Mixin apply.*failed` for mixin errors. Whitelisted lines are kept in the log, but enabled redaction categories still redact private text on them.
-- To hide a specific mod from logs (for example OpSec), use the **Mods (N)** screen or add its id to `hiddenMods`: `"hiddenMods": ["opsec"]`.
+- To hide a specific mod from logs, use the **Mods (N)** screen or add its id to `hiddenMods`. OpSec, ExploitPreventer, UI Utils and common cheat clients are already in the default list.
 - To show LogScrubber again in logs and Mod Menu, set `"hideSelf": false` and restart.
 
 ### Matching rules
@@ -227,7 +246,7 @@ Requirements: JDK 21 and network access for the Gradle wrapper and Fabric Loom d
 ./gradlew test build
 ```
 
-The mod jar is written to `build/libs/logscrubber-1.0.6.jar`. Tests use JUnit 5 (44 tests) and cover config parsing, profiles, whitelist, hidden mods, literal/regex matching, self-hiding, path/identity/network/hardware redaction, record grouping, live rewrite policy formatting, filtering, export, file/gzip/crash-report cleanup (including idempotency and excluded files), and translation bundle completeness.
+The mod jar is written to `build/libs/logscrubber-1.0.7.jar`. Tests use JUnit 5 (44 tests) and cover config parsing, profiles, whitelist, hidden mods, literal/regex matching, self-hiding, path/identity/network/hardware redaction, record grouping, live rewrite policy formatting, filtering, export, file/gzip/crash-report cleanup (including idempotency and excluded files), and translation bundle completeness.
 
 Build stack: Fabric Loom `1.17.21` (remap) + Gradle `9.9.4`, Minecraft `1.21.11`, official Mojang mappings, Fabric Loader `0.20.1`.
 

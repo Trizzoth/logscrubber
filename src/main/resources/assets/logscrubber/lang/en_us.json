@@ -60,7 +60,7 @@
   "notice.hideSelfOff": "Hide self is OFF: turn it ON to hide LogScrubber",
   "stats.off": "Stats: OFF",
   "stats.line": "Stats  drop {0}  path {1}  id {2}  net {3}  hw {4}",
-  "status.saved": "Config saved",
+  "status.saved": "Config saved - restart Minecraft to apply",
   "status.profile": "Profile applied: {0} (restart to apply)",
   "status.exported": "Exported latest-clean.log (removed {0}, redacted {1})",
   "preview.source.latest": "Source: logs/latest.log  |  {0} censored line(s)",

@@ -28,8 +28,13 @@ public final class ScrubConfig {
     public String profile = PROFILE_CUSTOM;
     public List<String> whitelist = new ArrayList<>(List.of(
         "Reference map .* could not be read"));
-    public List<String> hiddenMods = new ArrayList<>();
+    public List<String> hiddenMods = new ArrayList<>(List.of(
+        "opsec", "exploitpreventer", "ui_utils",
+        "meteor-client", "meteorplus", "meteor-rejects", "meteorist",
+        "baritone", "wurst", "liquidbounce", "bleachhack", "thunderhack",
+        "asteroid", "autism", "boxclient", "fireclient", "optixclient"));
     public List<String> literal = new ArrayList<>(List.of(
+        "Protecting against: TrackPack",
         "meteor-client", "ClientCheats", "Meteor", "clientcheats",
         "meteorplus", "Meteor+", "meteor-rejects", "Meteor Rejects", "meteorist",
         "TrouserStreak", "streak-addon", "pwn.noobs.trouserstreak",

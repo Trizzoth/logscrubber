@@ -31,6 +31,7 @@ export JAVA_HOME="$HOME/AppData/Roaming/PrismLauncher/java/java-runtime-delta"
 - Malformed or non-object JSON config must never be overwritten; disable filtering for that session with `Config warning: ...` lines that do not contain `logscrubber` (so they survive `hideSelf`).
 - Profiles only reset/apply toggle booleans; they never erase `literal`, `regex`, `whitelist` or `hiddenMods`. Legacy `support` maps to `privacy`. `ghost` is the cheat-client profile: only `liveFilter`, `stats`, `scrubCrashReports`, `hideSelf` ON, all redactions OFF.
 - Four redaction categories default OFF; `hideSelf` defaults OFF. `caseInsensitive` affects only `literal`, `regex`, `whitelist`; `hideSelf` and `hiddenMods` are always case-insensitive and override the whitelist.
+- `hiddenMods` defaults to `opsec`, `exploitpreventer`, `ui_utils` and the known cheat clients (meteor-client, meteorplus, meteor-rejects, meteorist, baritone, wurst, liquidbounce, bleachhack, thunderhack, asteroid, autism, boxclient, fireclient, optixclient). Profiles never clear `hiddenMods`.
 - UI screens save immediately, but runtime behavior only changes after restart. Use the custom widgets (`LogScrubberButton`, `LogScrubberModButton`, `LogScrubberUi`) instead of vanilla gray buttons. In-game mod icon is `src/main/resources/assets/logscrubber/icon.png`; root `assets/` holds logo/icon sources.
 
 ## Verification and release

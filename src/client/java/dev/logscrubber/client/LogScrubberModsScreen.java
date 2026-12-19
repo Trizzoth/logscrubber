@@ -29,6 +29,7 @@ public final class LogScrubberModsScreen extends Screen {
     private List<ModEntry> filtered = List.of();
     private String query = "";
     private String error;
+    private String notice;
     private int page;
     private int pageSize;
     private int panelX;
@@ -62,6 +63,7 @@ public final class LogScrubberModsScreen extends Screen {
             Lang.setLanguage(config.language);
         }
         error = null;
+        notice = null;
         query = "";
         page = 0;
 
@@ -242,6 +244,7 @@ public final class LogScrubberModsScreen extends Screen {
         try {
             ConfigLoader.save(configDir, config);
             error = null;
+            notice = Lang.t("status.saved");
             return true;
         } catch (IOException e) {
             error = Lang.t("error.save", e.getMessage());
@@ -271,8 +274,13 @@ public final class LogScrubberModsScreen extends Screen {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         guiGraphics.drawCenteredString(font, LogScrubberUi.bold(Lang.t("mods.title"), LogScrubberUi.TEXT),
             width / 2, panelY + 7, 0xFFFFFF);
-        LogScrubberUi.centered(guiGraphics, font, Lang.t("mods.subtitle"), width / 2, panelY + 19,
-            LogScrubberUi.MUTED, innerW);
+        if (notice != null) {
+            LogScrubberUi.centered(guiGraphics, font, notice, width / 2, panelY + 19,
+                LogScrubberUi.WARN, innerW);
+        } else {
+            LogScrubberUi.centered(guiGraphics, font, Lang.t("mods.subtitle"), width / 2, panelY + 19,
+                LogScrubberUi.MUTED, innerW);
+        }
         guiGraphics.fill(panelX + 10, panelY + 31, panelX + panelW - 10, panelY + 32, LogScrubberUi.ACCENT_DIM);
 
         if (config == null) {
