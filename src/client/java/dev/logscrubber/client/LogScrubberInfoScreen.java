@@ -18,6 +18,7 @@ public final class LogScrubberInfoScreen extends Screen {
     private int panelY;
     private int panelW;
     private int panelH;
+    private String saveError;
 
     public LogScrubberInfoScreen(Screen parent) {
         super(Component.literal(Lang.t("info.title")));
@@ -48,8 +49,9 @@ public final class LogScrubberInfoScreen extends Screen {
             config.language = next;
             try {
                 ConfigLoader.save(configDir, config);
-            } catch (IOException ignored) {
-                // The language still changes for this screen even if saving fails.
+                saveError = null;
+            } catch (IOException e) {
+                saveError = Lang.t("error.save", e.getMessage());
             }
         }
         rebuildWidgets();
@@ -79,6 +81,10 @@ public final class LogScrubberInfoScreen extends Screen {
                 int color = i == 0 ? LogScrubberUi.WARN : LogScrubberUi.TEXT;
                 LogScrubberUi.centered(guiGraphics, font, lines[i], width / 2, startY + i * 12, color, innerW);
             }
+        }
+        if (saveError != null) {
+            LogScrubberUi.centered(guiGraphics, font, saveError, width / 2, panelY + panelH - 42,
+                LogScrubberUi.BAD, innerW);
         }
     }
 

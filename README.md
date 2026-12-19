@@ -41,7 +41,7 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 ## Install
 
 1. Use Fabric Loader `0.19.3` or newer on Minecraft `1.21.11` with Java 21. Mod Menu is optional but recommended for the in-game settings screens.
-2. Drop `logscrubber-1.0.7.jar` into the instance's `mods` folder.
+2. Drop `logscrubber-1.0.8.jar` into the instance's `mods` folder.
 3. Launch the game once. LogScrubber creates `config/logscrubber.json` with defaults and appears in Mod Menu (unless you later enable `hideSelf`).
 4. Edit the config and restart the game, or use the Mod Menu settings screen.
 
@@ -70,7 +70,7 @@ For a clean log when sharing it (for example on a cheat-friendly server):
 4. Optional: press **Export** to write a filtered `logs/latest-clean.log` copy without touching `latest.log`.
 
 
-LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteorist, TrouserStreak/Baritone), Wurst, Asteroid, Box Client, FireClient, NiceWurst and Optix Client, and with Mod Menu installed and absent. It was also verified alongside OpSec, ExploitPreventer and UI Utils.
+LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteorist, TrouserStreak/Baritone), Wurst, Asteroid, Box Client, FireClient, NiceWurst and Optix Client, and with Mod Menu 17.0.1 installed (show and hideSelf paths) and absent. It was also verified alongside OpSec, ExploitPreventer and UI Utils.
 
 ## Configuration
 
@@ -78,6 +78,7 @@ LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteori
 
 ```json
 {
+  "configVersion": 2,
   "enabled": true,
   "language": "en_us",
   "caseInsensitive": true,
@@ -155,6 +156,7 @@ LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteori
 
 | Field | Default | What it does |
 |---|---|---|
+| `configVersion` | `2` | Internal config schema version. Configs without it (1.0.6 or older) get the current default hidden mods merged once on load; saved configs include it. |
 | `enabled` | `true` | Master switch. When `false`, LogScrubber does nothing. |
 | `language` | `"en_us"` | UI language: `"en_us"`, `"es_es"` or `"pt_br"`. Changed from the language button in the top-right corner of each screen; unknown values fall back to `en_us`. |
 | `caseInsensitive` | `true` | Ignore case for pattern lists and whitelist regexes. |
@@ -167,7 +169,7 @@ LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteori
 | `scrubCrashReports` | `false` | Apply the same rules to `crash-reports/*.txt`, immediately when saved, at startup for existing reports, and on normal shutdown. |
 | `stats` | `true` | Keep per-category counters for the settings and preview screens. |
 | `profile` | `"custom"` | `"custom"` uses the toggles above; `"default"` resets toggles to defaults; `"daily"` forces user paths + identity ON and everything else OFF; `"privacy"` forces all four redactions and crash report scrubbing ON; `"ghost"` (for cheat clients) turns on `liveFilter`, `stats`, `scrubCrashReports` and `hideSelf` and turns all four redactions OFF; legacy `"support"` maps to `privacy`. Selecting a profile in JSON overrides the toggles at load. |
-| `hiddenMods` | default list above | Mod ids (for example `"opsec"`, `"exploitpreventer"`, `"ui_utils"`, `"autism"` or `"fabric-api"`) whose lines are dropped from logs, exports and crash reports. Common cheat/stealth mods (OpSec, ExploitPreventer, UI Utils and the known cheat clients in the default literal list) are hidden by default; remove an id to stop hiding it. Matching ignores case, treats `-`, `_` and spaces as equivalent, also matches the loaded mod display name when the id differs from it, and drops events whose Log4j logger name matches the id. Hidden mods override the whitelist and are not removed from Mod Menu. |
+| `hiddenMods` | default list above | Mod ids (for example `"opsec"`, `"exploitpreventer"`, `"ui_utils"`, `"autism"` or `"fabric-api"`) whose lines are dropped from logs, exports and crash reports. Common cheat/stealth mods (OpSec, ExploitPreventer, UI Utils and the known cheat clients in the default literal list) are hidden by default; remove an id to stop hiding it. Matching ignores case, treats `-`, `_` and spaces as equivalent, also matches the loaded mod display name when the id differs from it, and drops events whose Log4j logger name matches the id. Hidden mods override the whitelist and are not removed from Mod Menu. Configs from 1.0.6 or older get the default list merged once on load; after that, deselect a mod to unhide it. |
 | `whitelist` | default above | Java regexes tested per line. A matching line is kept from drop patterns; redaction still applies to it, except `hideSelf` self-lines and `hiddenMods` lines, which always drop when enabled. |
 | `literal` | list above | Plain substrings. Anywhere a string appears on a line, that line (or whole log event) is removed. Regex characters such as `+` or `.` are treated literally. |
 | `regex` | `[]` | Java regular expressions, tested against each log line with `find()`. Invalid expressions are skipped with a warning. |
@@ -247,7 +249,7 @@ Requirements: JDK 21 and network access for the Gradle wrapper and Fabric Loom d
 ./gradlew test build
 ```
 
-The mod jar is written to `build/libs/logscrubber-1.0.7.jar`. Tests use JUnit 5 (44 tests) and cover config parsing, profiles, whitelist, hidden mods, literal/regex matching, self-hiding, path/identity/network/hardware redaction, record grouping, live rewrite policy formatting, filtering, export, file/gzip/crash-report cleanup (including idempotency and excluded files), and translation bundle completeness.
+The mod jar is written to `build/libs/logscrubber-1.0.8.jar`. Tests use JUnit 5 (48 tests) and cover config parsing and migration, unknown-field preservation, profiles, whitelist, hidden mods, literal/regex matching, self-hiding, path/identity/network/hardware redaction, record grouping, live rewrite policy formatting, filtering, export, streaming file/gzip/crash-report cleanup (including idempotency and excluded files), in-place startup scrub through a real Log4j appender, and translation bundle completeness.
 
 Build stack: Fabric Loom `1.17.21` (remap) + Gradle `9.9.4`, Minecraft `1.21.11`, official Mojang mappings, Fabric Loader `0.20.1`.
 

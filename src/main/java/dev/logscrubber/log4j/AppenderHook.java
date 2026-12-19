@@ -121,7 +121,11 @@ public final class AppenderHook {
 
 
     private static void scrubExistingLog(Appender fileAppender) {
-        if (!(fileAppender instanceof AbstractOutputStreamAppender<?> streamAppender)) {
+        scrubExistingLog(fileAppender, scrubber, stats);
+    }
+
+    static void scrubExistingLog(Appender fileAppender, Scrubber targetScrubber, ScrubStats targetStats) {
+        if (!(fileAppender instanceof AbstractOutputStreamAppender<?> streamAppender) || targetScrubber == null) {
             return;
         }
         Object manager = streamAppender.getManager();
@@ -146,7 +150,7 @@ public final class AppenderHook {
                 byte[] bytes = new byte[(int) length];
                 raf.readFully(bytes);
                 String text = new String(bytes, StandardCharsets.UTF_8);
-                Scrubber.Result result = scrubber.scrub(text, stats);
+                Scrubber.Result result = targetScrubber.scrub(text, targetStats);
                 if (!result.changed()) {
                     raf.seek(length);
                     return;

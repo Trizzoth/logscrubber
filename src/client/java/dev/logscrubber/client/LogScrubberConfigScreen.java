@@ -150,6 +150,7 @@ public final class LogScrubberConfigScreen extends Screen {
                            boolean profileControlled, String tooltipText) {
         LogScrubberButton button = new LogScrubberButton(x, y, width, 20,
             LogScrubberUi.toggle(label, getter.getAsBoolean()), b -> {
+            String previousProfile = config.profile;
             if (profileControlled) {
                 config.profile = ScrubConfig.PROFILE_CUSTOM;
             }
@@ -167,6 +168,7 @@ public final class LogScrubberConfigScreen extends Screen {
                 }
             } else {
                 toggle.run();
+                config.profile = previousProfile;
             }
         }, LogScrubberButton.Variant.NORMAL);
         if (tooltipText != null) {

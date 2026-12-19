@@ -13,7 +13,14 @@ public final class ScrubConfig {
     public static final String PROFILE_DAILY = "daily";
     public static final String PROFILE_PRIVACY = "privacy";
     public static final String PROFILE_GHOST = "ghost";
+    public static final int CURRENT_CONFIG_VERSION = 2;
+    public static final List<String> DEFAULT_HIDDEN_MODS = List.of(
+        "opsec", "exploitpreventer", "ui_utils",
+        "meteor-client", "meteorplus", "meteor-rejects", "meteorist",
+        "baritone", "wurst", "liquidbounce", "bleachhack", "thunderhack",
+        "asteroid", "autism", "boxclient", "fireclient", "optixclient");
 
+    public int configVersion = CURRENT_CONFIG_VERSION;
     public boolean enabled = true;
     public String language = Lang.DEFAULT;
     public boolean caseInsensitive = true;
@@ -28,11 +35,7 @@ public final class ScrubConfig {
     public String profile = PROFILE_CUSTOM;
     public List<String> whitelist = new ArrayList<>(List.of(
         "Reference map .* could not be read"));
-    public List<String> hiddenMods = new ArrayList<>(List.of(
-        "opsec", "exploitpreventer", "ui_utils",
-        "meteor-client", "meteorplus", "meteor-rejects", "meteorist",
-        "baritone", "wurst", "liquidbounce", "bleachhack", "thunderhack",
-        "asteroid", "autism", "boxclient", "fireclient", "optixclient"));
+    public List<String> hiddenMods = new ArrayList<>(DEFAULT_HIDDEN_MODS);
     public List<String> literal = new ArrayList<>(List.of(
         "Protecting against: TrackPack",
         "meteor-client", "ClientCheats", "Meteor", "clientcheats",

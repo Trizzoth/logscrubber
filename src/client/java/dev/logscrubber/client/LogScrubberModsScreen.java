@@ -166,7 +166,20 @@ public final class LogScrubberModsScreen extends Screen {
     }
 
     private boolean isHidden(String modId) {
-        return config != null && config.hiddenMods != null && config.hiddenMods.contains(modId);
+        return config != null && indexOfMod(config.hiddenMods, modId) >= 0;
+    }
+
+    private static int indexOfMod(List<String> mods, String modId) {
+        if (mods == null || modId == null) {
+            return -1;
+        }
+        for (int i = 0; i < mods.size(); i++) {
+            String entry = mods.get(i);
+            if (entry != null && entry.trim().equalsIgnoreCase(modId)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private void updateRows() {
@@ -209,15 +222,16 @@ public final class LogScrubberModsScreen extends Screen {
         if (config.hiddenMods == null) {
             config.hiddenMods = new ArrayList<>();
         }
-        boolean removed = config.hiddenMods.remove(modId);
-        if (!removed) {
+        int existing = indexOfMod(config.hiddenMods, modId);
+        String previous = existing >= 0 ? config.hiddenMods.remove(existing) : null;
+        if (existing < 0) {
             config.hiddenMods.add(modId);
         }
         if (!save()) {
-            if (removed) {
-                config.hiddenMods.add(modId);
+            if (existing >= 0) {
+                config.hiddenMods.add(existing, previous);
             } else {
-                config.hiddenMods.remove(modId);
+                config.hiddenMods.remove(config.hiddenMods.size() - 1);
             }
         }
         updateRows();

@@ -316,11 +316,54 @@ class ConfigLoaderTest {
     }
 
     @Test
+    void oldConfigWithoutVersionGetsDefaultHiddenModsMerged() throws Exception {
+        Path dir = tmp.resolve("config");
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve(ConfigLoader.FILE_NAME),
+            "{\"hideSelf\":false,\"literal\":[],\"hiddenMods\":[\"my-mod\"]}");
+
+        ConfigLoader.LoadResult result = ConfigLoader.load(dir);
+
+        assertTrue(result.active());
+        assertEquals(ScrubConfig.CURRENT_CONFIG_VERSION, result.config().configVersion);
+        assertTrue(result.config().hiddenMods.contains("my-mod"));
+        assertTrue(result.config().hiddenMods.contains("opsec"));
+        assertTrue(result.config().hiddenMods.contains("exploitpreventer"));
+        assertTrue(result.scrubber().matchesHiddenMod("OpSec v1.1.7.1"));
+    }
+
+    @Test
+    void unknownFieldsSurviveSave() throws Exception {
+        Path dir = tmp.resolve("config");
+        Files.createDirectories(dir);
+        Path file = dir.resolve(ConfigLoader.FILE_NAME);
+        Files.writeString(file, """
+            {
+              "configVersion": 2,
+              "note": "keep me",
+              "nested": {"a": 1},
+              "enabled": true,
+              "literal": ["Meteor"]
+            }
+            """);
+
+        ConfigLoader.LoadResult result = ConfigLoader.load(dir);
+        assertTrue(result.active());
+        result.config().literal = List.of("Wurst");
+        ConfigLoader.save(dir, result.config());
+
+        com.google.gson.JsonObject saved = com.google.gson.JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        assertEquals("keep me", saved.get("note").getAsString());
+        assertEquals(1, saved.getAsJsonObject("nested").get("a").getAsInt());
+        assertTrue(saved.getAsJsonArray("literal").toString().contains("Wurst"));
+    }
+
+    @Test
     void noValidPatternsAndNoHideSelfIsInactive() throws Exception {
         Path dir = tmp.resolve("config");
         Files.createDirectories(dir);
         Files.writeString(dir.resolve(ConfigLoader.FILE_NAME),
-            "{\"hideSelf\":false,\"hiddenMods\":[],\"literal\":[],\"regex\":[\"(\"]}");
+            "{\"configVersion\":2,\"hideSelf\":false,\"hiddenMods\":[],\"literal\":[],\"regex\":[\"(\"]}");
 
         ConfigLoader.LoadResult result = ConfigLoader.load(dir);
 

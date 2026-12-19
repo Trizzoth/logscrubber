@@ -456,12 +456,16 @@ public final class Scrubber {
         return s;
     }
 
+    static boolean isHeader(String content) {
+        return HEADER.matcher(content).find();
+    }
+
     private static List<List<String>> groupRecords(List<String> lines) {
         List<List<String>> records = new ArrayList<>();
         List<String> current = null;
         boolean seenHeader = false;
         for (String raw : lines) {
-            if (HEADER.matcher(stripEnding(raw)).find()) {
+            if (isHeader(stripEnding(raw))) {
                 current = new ArrayList<>();
                 current.add(raw);
                 records.add(current);

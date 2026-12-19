@@ -42,6 +42,7 @@ public final class LogScrubberPreviewScreen extends Screen {
     private List<Scrubber.PreviewLine> sampleEntries = List.of();
     private boolean sampleMode;
     private String error;
+    private String saveError;
     private int page;
     private int pageSize;
     private int panelX;
@@ -123,8 +124,9 @@ public final class LogScrubberPreviewScreen extends Screen {
             config.language = next;
             try {
                 ConfigLoader.save(configDir, config);
-            } catch (IOException ignored) {
-                // The language still changes for this screen even if saving fails.
+                saveError = null;
+            } catch (IOException e) {
+                saveError = Lang.t("error.save", e.getMessage());
             }
         }
         rebuildWidgets();
@@ -192,8 +194,12 @@ public final class LogScrubberPreviewScreen extends Screen {
             LogScrubberUi.centered(guiGraphics, font, error, width / 2, panelY + 70, LogScrubberUi.BAD, innerW);
             return;
         }
-        String source = Lang.t(sampleMode ? "preview.source.sample" : "preview.source.latest", entries.size());
-        LogScrubberUi.centered(guiGraphics, font, source, width / 2, panelY + 19, LogScrubberUi.MUTED, innerW);
+        if (saveError != null) {
+            LogScrubberUi.centered(guiGraphics, font, saveError, width / 2, panelY + 19, LogScrubberUi.BAD, innerW);
+        } else {
+            String source = Lang.t(sampleMode ? "preview.source.sample" : "preview.source.latest", entries.size());
+            LogScrubberUi.centered(guiGraphics, font, source, width / 2, panelY + 19, LogScrubberUi.MUTED, innerW);
+        }
         String stats = config != null && config.stats
             ? LogScrubberConfigScreen.statsLine(LogScrubberMod.stats())
             : Lang.t("stats.off");

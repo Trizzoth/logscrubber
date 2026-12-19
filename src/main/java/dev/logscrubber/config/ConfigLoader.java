@@ -2,30 +2,31 @@ package dev.logscrubber.config;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 import dev.logscrubber.clean.Scrubber;
 import dev.logscrubber.i18n.Lang;
+import dev.logscrubber.util.AtomicFile;
 
 public final class ConfigLoader {
     public static final String FILE_NAME = "logscrubber.json";
     private static final Path CONFIG_PATH = Path.of("config", FILE_NAME);
     private static final Set<String> KNOWN_FIELDS = Set.of(
-        "enabled", "language", "caseInsensitive", "hideSelf", "liveFilter",
+        "configVersion", "enabled", "language", "caseInsensitive", "hideSelf", "liveFilter",
         "redactUserPaths", "redactIdentity", "redactNetwork", "hideHardware",
         "scrubCrashReports", "stats", "profile", "whitelist", "hiddenMods", "literal", "regex");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -42,17 +43,23 @@ public final class ConfigLoader {
     public static void save(Path configDir, ScrubConfig config) throws IOException {
         Files.createDirectories(configDir);
         Path target = configDir.resolve(FILE_NAME);
-        Path temp = Files.createTempFile(configDir, "." + FILE_NAME + ".", ".tmp");
-        try {
-            Files.writeString(temp, GSON.toJson(config) + System.lineSeparator(), StandardCharsets.UTF_8);
+        JsonObject output = new JsonObject();
+        if (Files.isRegularFile(target)) {
             try {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+                JsonElement existing = JsonParser.parseString(Files.readString(target, StandardCharsets.UTF_8));
+                if (existing != null && existing.isJsonObject()) {
+                    output = existing.getAsJsonObject();
+                }
+            } catch (JsonParseException | IOException ignored) {
+                // Keep only known fields if the existing file cannot be parsed.
             }
-        } finally {
-            Files.deleteIfExists(temp);
         }
+        JsonObject known = GSON.toJsonTree(config).getAsJsonObject();
+        for (Map.Entry<String, JsonElement> entry : known.entrySet()) {
+            output.add(entry.getKey(), entry.getValue());
+        }
+        byte[] bytes = (GSON.toJson(output) + System.lineSeparator()).getBytes(StandardCharsets.UTF_8);
+        AtomicFile.write(target, bytes);
     }
 
     public static LoadResult load(Path configDir) {
@@ -66,9 +73,8 @@ public final class ConfigLoader {
 
         try {
             if (!Files.exists(file)) {
-                Files.createDirectories(configDir);
                 config = ScrubConfig.defaults();
-                Files.writeString(file, GSON.toJson(config) + System.lineSeparator(), StandardCharsets.UTF_8);
+                save(configDir, config);
             } else {
                 String json = Files.readString(file, StandardCharsets.UTF_8);
                 JsonElement root = JsonParser.parseString(json);
@@ -80,12 +86,17 @@ public final class ConfigLoader {
                     warnings.add(CONFIG_PATH + " must be a JSON object; doing nothing this session");
                     return LoadResult.inactive(null, warnings);
                 }
-                for (String field : root.getAsJsonObject().keySet()) {
+                JsonObject object = root.getAsJsonObject();
+                for (String field : object.keySet()) {
                     if (!KNOWN_FIELDS.contains(field)) {
                         warnings.add("unknown config field '" + field + "' ignored");
                     }
                 }
                 config = GSON.fromJson(root, ScrubConfig.class);
+                if (!object.has("configVersion") || config.configVersion < ScrubConfig.CURRENT_CONFIG_VERSION) {
+                    mergeDefaultHiddenMods(config);
+                    config.configVersion = ScrubConfig.CURRENT_CONFIG_VERSION;
+                }
             }
         } catch (JsonParseException e) {
             warnings.add(CONFIG_PATH + " is not valid JSON; doing nothing this session");
@@ -117,5 +128,18 @@ public final class ConfigLoader {
         }
 
         return new LoadResult(config, scrubber, true, List.copyOf(warnings));
+    }
+
+    private static void mergeDefaultHiddenMods(ScrubConfig config) {
+        if (config.hiddenMods == null) {
+            config.hiddenMods = new ArrayList<>();
+        }
+        for (String id : ScrubConfig.DEFAULT_HIDDEN_MODS) {
+            boolean present = config.hiddenMods.stream()
+                .anyMatch(existing -> existing != null && existing.trim().equalsIgnoreCase(id));
+            if (!present) {
+                config.hiddenMods.add(id);
+            }
+        }
     }
 }

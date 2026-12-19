@@ -92,6 +92,23 @@ class LogCleanerTest {
     }
 
     @Test
+    void streamingCleanMatchesScrubberOnMixedEndingsAndEvents() throws Exception {
+        Path logs = Files.createDirectories(tmp.resolve("logs"));
+        String input = "preamble keep\r\n"
+            + "\t- Meteor preamble drop\n"
+            + "[12:00:00] [main/INFO]: Failed\n"
+            + "java.lang.RuntimeException: boom\r\n"
+            + "\tat example.Foo.bar(Foo.java:1)\r"
+            + "[12:00:01] [main/INFO]: keep\n";
+        Files.writeString(logs.resolve("latest.log"), input);
+        Scrubber scrubber = TestSupport.scrubber("Meteor");
+
+        LogCleaner.scrubLogsDirectory(logs, scrubber, null);
+
+        assertEquals(scrubber.scrub(input, null).text(), Files.readString(logs.resolve("latest.log")));
+    }
+
+    @Test
     void cleanupOnShutdownRunsHookOnceAndScrubsLogs() throws Exception {
         Path logs = Files.createDirectories(tmp.resolve("logs"));
         Files.writeString(logs.resolve("latest.log"), DIRTY);
