@@ -260,6 +260,24 @@ class ConfigLoaderTest {
     }
 
     @Test
+    void hiddenModsCanMatchDisplayNamesFromResolver() throws Exception {
+        Path dir = tmp.resolve("config");
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve(ConfigLoader.FILE_NAME),
+            "{\"hideSelf\":false,\"literal\":[],\"hiddenMods\":[\"yacl\"]}");
+
+        ConfigLoader.LoadResult plain = ConfigLoader.load(dir);
+        assertTrue(plain.active());
+        assertFalse(plain.scrubber().matchesHiddenMod("YetAnotherConfigLib loaded"));
+
+        ConfigLoader.LoadResult resolved = ConfigLoader.load(dir,
+            id -> "yacl".equals(id) ? "YetAnotherConfigLib" : null);
+        assertTrue(resolved.active());
+        assertTrue(resolved.scrubber().matchesHiddenMod("YetAnotherConfigLib loaded"));
+        assertTrue(resolved.scrubber().matchesHiddenMod("yacl loaded"));
+    }
+
+    @Test
     void invalidWhitelistRegexWarns() throws Exception {
         Path dir = tmp.resolve("config");
         Files.createDirectories(dir);

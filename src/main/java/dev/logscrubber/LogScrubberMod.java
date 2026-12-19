@@ -2,6 +2,8 @@ package dev.logscrubber;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,6 +16,7 @@ import dev.logscrubber.config.ScrubConfig;
 import dev.logscrubber.log4j.AppenderHook;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 
 public final class LogScrubberMod implements PreLaunchEntrypoint {
@@ -38,7 +41,11 @@ public final class LogScrubberMod implements PreLaunchEntrypoint {
             STATS.reset();
             stoppingHookRan = false;
 
-            ConfigLoader.LoadResult result = ConfigLoader.load(dir.resolve("config"));
+            Map<String, String> modNames = new HashMap<>();
+            for (ModContainer container : FabricLoader.getInstance().getAllMods()) {
+                modNames.put(container.getMetadata().getId(), container.getMetadata().getName());
+            }
+            ConfigLoader.LoadResult result = ConfigLoader.load(dir.resolve("config"), modNames::get);
             for (String warning : result.warnings()) {
                 LOGGER.warn("Config warning: {}", warning);
             }

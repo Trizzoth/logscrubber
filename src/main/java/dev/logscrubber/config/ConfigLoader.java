@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -40,6 +41,10 @@ public final class ConfigLoader {
     }
 
     public static LoadResult load(Path configDir) {
+        return load(configDir, null);
+    }
+
+    public static LoadResult load(Path configDir, Function<String, String> modNameResolver) {
         List<String> warnings = new ArrayList<>();
         Path file = configDir.resolve(FILE_NAME);
         ScrubConfig config;
@@ -76,7 +81,7 @@ public final class ConfigLoader {
         }
 
         config.applyProfile(warnings::add);
-        Scrubber scrubber = Scrubber.compile(config, warnings::add);
+        Scrubber scrubber = Scrubber.compile(config, warnings::add, modNameResolver);
         if (!config.enabled) {
             return new LoadResult(config, scrubber, false, List.copyOf(warnings));
         }

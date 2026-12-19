@@ -30,7 +30,7 @@ No Fabric API, Meteor Client or other runtime dependencies are required.
 ## Install
 
 1. Use Fabric Loader `0.19.3` or newer on Minecraft `1.21.11` with Java 21.
-2. Drop `logscrubber-1.0.3.jar` into the instance's `mods` folder.
+2. Drop `logscrubber-1.0.4.jar` into the instance's `mods` folder.
 3. Launch the game once. LogScrubber creates `config/logscrubber.json` with defaults.
 4. Edit the config and restart the game, or use the Mod Menu settings screen.
 
@@ -126,7 +126,7 @@ LogScrubber was tested with Meteor Client (plus Meteor+, Meteor Rejects, Meteori
 | `scrubCrashReports` | `false` | Apply the same rules to `crash-reports/*.txt`, immediately when saved and on normal shutdown. |
 | `stats` | `true` | Keep per-category counters for the settings and preview screens. |
 | `profile` | `"custom"` | `"custom"` uses the toggles above; `"default"` resets toggles to defaults; `"daily"` forces user paths + identity ON and everything else OFF; `"privacy"` forces all four redactions and crash report scrubbing ON; `"ghost"` (for cheat clients) turns on `liveFilter`, `stats`, `scrubCrashReports` and `hideSelf` and turns all four redactions OFF; legacy `"support"` maps to `privacy`. Selecting a profile in JSON overrides the toggles at load. |
-| `hiddenMods` | `[]` | Mod ids (for example `"opsec"` or `"fabric-api"`) whose lines are dropped from logs, exports and crash reports. Matching ignores case, treats `-`, `_` and spaces as equivalent, and also drops events whose Log4j logger name matches the id. Hidden mods override the whitelist and are not removed from Mod Menu. |
+| `hiddenMods` | `[]` | Mod ids (for example `"opsec"`, `"autism"` or `"fabric-api"`) whose lines are dropped from logs, exports and crash reports. Matching ignores case, treats `-`, `_` and spaces as equivalent, also matches the loaded mod display name when the id differs from it, and drops events whose Log4j logger name matches the id. Hidden mods override the whitelist and are not removed from Mod Menu. |
 | `whitelist` | default above | Java regexes tested per line. A matching line is kept from drop patterns and redaction, except `hideSelf` self-lines and `hiddenMods` lines, which always drop when enabled. |
 | `literal` | list above | Plain substrings. Anywhere a string appears on a line, that line (or whole log event) is removed. Regex characters such as `+` or `.` are treated literally. |
 | `regex` | `[]` | Java regular expressions, tested against each log line with `find()`. Invalid expressions are skipped with a warning. |
@@ -193,7 +193,7 @@ What this means in practice:
 - `hideSelf` hides the Mod Menu entry, mod count and log lines. It does not delete the jar or hide LogScrubber from mod-specific lists other than Mod Menu (vanilla Minecraft has no in-game mods list).
 - `redactNetwork` keeps stack-trace/class diagnostics intact and only redacts version-like numbers when they appear in a network context; unusual custom address formats may not match.
 - `whitelist` bypasses redaction for matching lines by design; do not whitelist broad patterns that contain private paths or names. Explicitly hidden mods (`hiddenMods`) and `hideSelf` still override it.
-- `hiddenMods` matches lines by mod id/name text and Log4j logger name; a mod that logs only generic messages with neither its id nor its name in the logger/message may still show those lines.
+- `hiddenMods` matches lines by mod id, loaded display name and Log4j logger name; a mod that logs only generic messages with neither its id/name in the logger/message may still show those lines.
 - Crash-report console output, launcher logs and telemetry are not redacted.
 - Jars, config files and other client-side files are not hidden by this mod.
 - No administrator rights or extra permissions are needed. LogScrubber only writes inside the Minecraft instance folder (mainly `logs/`, `crash-reports/` and `config/`) using the same normal file access Minecraft already has.
@@ -206,7 +206,7 @@ Requirements: JDK 21 and network access for the Gradle wrapper and Fabric Loom d
 ./gradlew test build
 ```
 
-The mod jar is written to `build/libs/logscrubber-1.0.3.jar`. Tests use JUnit 5 (41 tests) and cover config parsing, profiles, whitelist, hidden mods, literal/regex matching, self-hiding, path/identity/network/hardware redaction, record grouping, live rewrite policy formatting, filtering, export and file/gzip/crash-report cleanup (including idempotency and excluded files).
+The mod jar is written to `build/libs/logscrubber-1.0.4.jar`. Tests use JUnit 5 (42 tests) and cover config parsing, profiles, whitelist, hidden mods, literal/regex matching, self-hiding, path/identity/network/hardware redaction, record grouping, live rewrite policy formatting, filtering, export and file/gzip/crash-report cleanup (including idempotency and excluded files).
 
 Build stack: Fabric Loom `1.17.21` (remap) + Gradle `9.9.4`, Minecraft `1.21.11`, official Mojang mappings, Fabric Loader `0.20.1`.
 

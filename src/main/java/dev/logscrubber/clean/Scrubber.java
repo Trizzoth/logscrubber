@@ -1,8 +1,11 @@
 package dev.logscrubber.clean;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -94,21 +97,25 @@ public final class Scrubber {
     }
 
     public static Scrubber compile(ScrubConfig config, Consumer<String> warnings) {
+        return compile(config, warnings, null);
+    }
+
+    public static Scrubber compile(ScrubConfig config, Consumer<String> warnings, Function<String, String> modNameResolver) {
         if (config == null) {
             return empty();
         }
         PatternSet drops = PatternSet.compile(config, warnings);
         PatternSet whitelist = PatternSet.compileWhitelist(config, warnings);
-        return new Scrubber(drops, whitelist, compileHiddenMods(config, warnings), config.hideSelf,
+        return new Scrubber(drops, whitelist, compileHiddenMods(config, warnings, modNameResolver), config.hideSelf,
             config.redactUserPaths, config.redactIdentity, config.redactNetwork, config.hideHardware);
     }
 
-    private static List<Pattern> compileHiddenMods(ScrubConfig config, Consumer<String> warnings) {
+    private static List<Pattern> compileHiddenMods(ScrubConfig config, Consumer<String> warnings,
+                                                   Function<String, String> modNameResolver) {
         if (config.hiddenMods == null || config.hiddenMods.isEmpty()) {
             return List.of();
         }
-        List<Pattern> compiled = new ArrayList<>();
-        int flags = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+        Set<String> seen = new LinkedHashSet<>();
         for (String raw : config.hiddenMods) {
             if (raw == null || raw.trim().isEmpty()) {
                 if (warnings != null) {
@@ -116,28 +123,47 @@ public final class Scrubber {
                 }
                 continue;
             }
-            String[] parts = raw.trim().split("[-_\\s]+");
-            StringBuilder regex = new StringBuilder();
-            for (String part : parts) {
-                if (part.isEmpty()) {
-                    continue;
-                }
-                if (regex.length() > 0) {
-                    regex.append("[-_\\s]*");
-                }
-                regex.append(Pattern.quote(part));
-            }
-            if (regex.length() > 0) {
+            String id = raw.trim();
+            addModPattern(seen, id);
+            if (modNameResolver != null) {
                 try {
-                    compiled.add(Pattern.compile(regex.toString(), flags));
-                } catch (RuntimeException e) {
-                    if (warnings != null) {
-                        warnings.accept("hiddenMods: invalid mod id '" + raw + "' skipped");
-                    }
+                    addModPattern(seen, modNameResolver.apply(id));
+                } catch (RuntimeException ignored) {
+                    // display names are optional
+                }
+            }
+        }
+        int flags = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+        List<Pattern> compiled = new ArrayList<>();
+        for (String regex : seen) {
+            try {
+                compiled.add(Pattern.compile(regex, flags));
+            } catch (RuntimeException e) {
+                if (warnings != null) {
+                    warnings.accept("hiddenMods: invalid mod pattern '" + regex + "' skipped");
                 }
             }
         }
         return compiled;
+    }
+
+    private static void addModPattern(Set<String> out, String text) {
+        if (text == null) {
+            return;
+        }
+        StringBuilder regex = new StringBuilder();
+        for (String part : text.trim().split("[^A-Za-z0-9]+")) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            if (regex.length() > 0) {
+                regex.append("[-_\\s]*");
+            }
+            regex.append(Pattern.quote(part));
+        }
+        if (regex.length() > 0) {
+            out.add(regex.toString());
+        }
     }
 
     public boolean matchesHiddenMod(String text) {
